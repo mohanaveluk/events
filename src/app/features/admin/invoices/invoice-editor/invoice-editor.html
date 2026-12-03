@@ -1,0 +1,557 @@
+<div class="page-head">
+  <div>
+    @if (invoice(); as inv) {
+      <a class="back-link" [routerLink]="['/admin/invoices', inv.id]">
+        <span class="material-icons" aria-hidden="true">arrow_back</span> Back to the invoice
+      </a>
+    } @else {
+      <a class="back-link" routerLink="/admin/invoices">
+        <span class="material-icons" aria-hidden="true">arrow_back</span> Invoices
+      </a>
+    }
+    <h1>
+      @if (isRevision()) {
+        Revision of {{ invoice()?.revises?.invoiceNumber }}
+      } @else if (isEdit()) {
+        Edit draft invoice
+      } @else {
+        New invoice
+      }
+    </h1>
+    <p>
+      @if (isRevision()) {
+        Issuing this revision voids {{ invoice()?.revises?.invoiceNumber }} and replaces it.
+      } @else {
+        The invoice number is assigned when you issue it. Until then, everything can be changed.
+      }
+    </p>
+  </div>
+</div>
+
+@if (loading()) {
+  <p class="muted">Loading…</p>
+} @else if (invoice() && invoice()!.status !== 'DRAFT') {
+  <div class="alert alert--info" role="status">
+    <span class="material-icons" aria-hidden="true">lock</span>
+    <span>
+      This invoice has been issued and can no longer be edited.
+      <a [routerLink]="['/admin/invoices', invoice()!.id]">Open it</a> to revise it or issue a credit note.
+    </span>
+  </div>
+} @else {
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @if (conflict()) {
+      <div class="alert alert--error" role="alert">
+        <span class="material-icons" aria-hidden="true">sync_problem</span>
+        <span>
+          Someone else saved this draft after you opened it, so your changes were not saved.
+          <button type="button" class="btn-link" (click)="reload()">Load their version</button>
+          (your unsaved edits will be lost).
+        </span>
+      </div>
+    }
+    @if (error(); as message) {
+      <div class="alert alert--error" role="alert">
+        <span class="material-icons" aria-hidden="true">error_outline</span>{{ message }}
+      </div>
+    }
+
+    <div class="editor">
+      <div class="editor__main">
+        <!-- Customer -->
+        <section class="card" aria-labelledby="sec-customer">
+          <h2 id="sec-customer">Bill to</h2>
+          @if (customer(); as c) {
+            <div class="bill-to">
+              <span class="bill-to__avatar material-icons" aria-hidden="true">
+                {{ c.customerType === 'BUSINESS' ? 'apartment' : 'person' }}
+              </span>
+              <div class="bill-to__body">
+                <strong>{{ c.displayName }}</strong>
+                <small class="mono">{{ c.customerCode }}</small>
+                @if (c.email || c.phoneNumber) {
+                  <small>{{ c.email }}{{ c.email && c.phoneNumber ? ' · ' : '' }}{{ c.phoneNumber }}</small>
+                }
+                @if (customerAddress(c)) {
+                  <small>{{ customerAddress(c) }}</small>
+                }
+                @if (c.isTaxExempt) {
+                  <span class="chip chip--exempt">Tax exempt{{ c.taxExemptNumber ? ' · ' + c.taxExemptNumber : '' }}</span>
+                }
+                @if (!c.isActive) {
+                  <span class="chip">Inactive customer</span>
+                }
+              </div>
+              @if (!isRevision()) {
+                <button type="button" class="btn-ghost btn-sm" (click)="clearCustomer()">Change</button>
+              }
+            </div>
+            <p class="hint">Billing details are copied onto the invoice when it is saved and frozen when it is issued.</p>
+          } @else {
+            <div class="field">
+              <label for="customerSearch">Customer <span class="req">*</span></label>
+              <input
+                id="customerSearch"
+                placeholder="Search by name, code, email or phone…"
+                autocomplete="off"
+                [matAutocomplete]="customerAuto"
+                (input)="customerSearch.next($any($event.target).value)"
+                (focus)="customerSearch.next($any($event.target).value)"
+                [class.ng-invalid]="form.controls.customerId.invalid"
+                [class.ng-touched]="form.controls.customerId.touched"
+              />
+              <mat-autocomplete #customerAuto="matAutocomplete" (optionSelected)="pickCustomer($event.option.value)">
+                @for (c of customerResults(); track c.id) {
+                  <mat-option [value]="c">
+                    <span class="opt">
+                      <strong>{{ c.displayName }}</strong>
+                      <small class="mono">{{ c.customerCode }}</small>
+                      @if (c.isTaxExempt) {
+                        <small class="chip chip--exempt">Tax exempt</small>
+                      }
+                    </span>
+                  </mat-option>
+                } @empty {
+                  <mat-option disabled>No active customers found</mat-option>
+                }
+              </mat-autocomplete>
+              @if (form.controls.customerId.touched && form.controls.customerId.invalid) {
+                <small class="err">{{ form.controls.customerId.errors?.['server'] ?? 'Choose who the invoice is for.' }}</small>
+              } @else {
+                <small class="hint">
+                  Not in the list? <a routerLink="/admin/customers/new" target="_blank">Add a customer</a> (opens a new tab),
+                  then search again.
+                </small>
+              }
+            </div>
+          }
+        </section>
+
+        <!-- Details -->
+        <section class="card" aria-labelledby="sec-details">
+          <h2 id="sec-details">Invoice details</h2>
+          <div class="form-grid form-grid--3">
+            <div class="field">
+              <label for="issueDate">Issue date</label>
+              <input id="issueDate" type="date" formControlName="issueDate" />
+              @if (form.controls.issueDate.errors?.['server']; as msg) {
+                <small class="err">{{ msg }}</small>
+              } @else {
+                <small class="hint">Blank: the day it is issued.</small>
+              }
+            </div>
+            <div class="field">
+              <label for="paymentTermsDays">Payment terms (days) <span class="req">*</span></label>
+              <input id="paymentTermsDays" type="number" min="0" max="365" formControlName="paymentTermsDays" />
+              @if (form.controls.paymentTermsDays.touched && form.controls.paymentTermsDays.invalid) {
+                <small class="err">{{ form.controls.paymentTermsDays.errors?.['server'] ?? '0 to 365 days.' }}</small>
+              } @else {
+                <small class="hint">0 means due on receipt.</small>
+              }
+            </div>
+            <div class="field">
+              <label for="dueDate">Due date</label>
+              <input id="dueDate" type="date" formControlName="dueDate" />
+              @if (form.controls.dueDate.errors?.['server']; as msg) {
+                <small class="err">{{ msg }}</small>
+              } @else {
+                <small class="hint">Blank: issue date + terms.</small>
+              }
+            </div>
+            <div class="field">
+              <label for="eventName">Event</label>
+              <input id="eventName" formControlName="eventName" placeholder="e.g. Patel wedding reception" />
+            </div>
+            <div class="field">
+              <label for="eventDate">Event date</label>
+              <input id="eventDate" type="date" formControlName="eventDate" />
+            </div>
+            <div class="field">
+              <label for="referenceNumber">Reference / PO</label>
+              <input id="referenceNumber" formControlName="referenceNumber" placeholder="Optional" />
+            </div>
+            <div class="field span-2">
+              <label for="eventLocation">Event location</label>
+              <input id="eventLocation" formControlName="eventLocation" placeholder="Venue and address" />
+            </div>
+            <div class="field">
+              <label for="deliveryDate">Delivery date</label>
+              <input id="deliveryDate" type="date" formControlName="deliveryDate" />
+            </div>
+            <div class="field span-2">
+              <label for="deliveryAddress">Delivery address</label>
+              <input id="deliveryAddress" formControlName="deliveryAddress" placeholder="If different from the event location" />
+            </div>
+            <div class="field">
+              <label for="pickupDate">Pickup date</label>
+              <input id="pickupDate" type="date" formControlName="pickupDate" />
+            </div>
+          </div>
+        </section>
+
+        <!-- Lines -->
+        <section class="card card--lines" aria-labelledby="sec-lines">
+          <div class="lines-head">
+            <div>
+              <h2 id="sec-lines">Items and charges</h2>
+              <p class="card__sub">Type to search your catalogue, or enter any item. Rates can be changed per line.</p>
+            </div>
+            <span class="muted">{{ lines.length }} / {{ maxLines }} lines</span>
+          </div>
+
+          <div class="grid" formArrayName="items" role="table" aria-label="Invoice lines">
+            <div class="grid__row grid__row--head" role="row">
+              <span role="columnheader" class="c-no">#</span>
+              <span role="columnheader">Item</span>
+              <span role="columnheader" class="num">Qty</span>
+              <span role="columnheader">Unit</span>
+              <span role="columnheader" class="num">Rate</span>
+              <span role="columnheader">Discount</span>
+              <span role="columnheader" class="num">Amount</span>
+              <span role="columnheader"><span class="visually-hidden">Actions</span></span>
+            </div>
+
+            @for (line of lines.controls; track line; let i = $index, first = $first, last = $last) {
+              <div class="grid__line" [formGroupName]="i" [class.is-open]="expanded().has(line)">
+                <div class="grid__row" role="row">
+                  <span class="c-no" role="cell">{{ i + 1 }}</span>
+
+                  <div class="cell" role="cell">
+                    <input
+                      class="in"
+                      formControlName="itemName"
+                      placeholder="Search products or type an item"
+                      autocomplete="off"
+                      [attr.aria-label]="'Item, line ' + (i + 1)"
+                      [matAutocomplete]="productAuto"
+                      (input)="onItemNameInput($any($event.target).value)"
+                      (focus)="onItemNameFocus(line)"
+                    />
+                    <mat-autocomplete #productAuto="matAutocomplete" class="product-panel">
+                      @for (p of productResults(); track p.id) {
+                        <mat-option [value]="p.productName" (onSelectionChange)="$event.isUserInput && pickProduct(line, p)">
+                          <span class="opt opt--product">
+                            <span>
+                              <strong>{{ p.productName }}</strong>
+                              <small class="mono">{{ p.productCode }}</small>
+                            </span>
+                            <span class="opt__rate">{{ p.defaultRate | money: currency() }} / {{ p.unitOfMeasure | lowercase }}</span>
+                          </span>
+                        </mat-option>
+                      }
+                      @if (productTerm().trim()) {
+                        <mat-option
+                          class="opt-add"
+                          [value]="productTerm()"
+                          (onSelectionChange)="$event.isUserInput && quickAdd(line, productTerm())"
+                        >
+                          <span class="material-icons" aria-hidden="true">add_circle</span>
+                          Add “{{ productTerm().trim() }}” to the catalogue…
+                        </mat-option>
+                      }
+                    </mat-autocomplete>
+                    <div class="cell__meta">
+                      @if (line.controls.productCode.value; as code) {
+                        <span class="chip mono">{{ code }}</span>
+                        <button type="button" class="btn-link btn-link--sm" (click)="unlinkProduct(line)" matTooltip="Keep the details but stop linking this line to the catalogue product">
+                          unlink
+                        </button>
+                      } @else {
+                        <span class="chip chip--free">Free text · {{ typeLabel[line.controls.productType.value] }}</span>
+                      }
+                      @if (!line.controls.isTaxable.value) {
+                        <span class="chip">Not taxed</span>
+                      }
+                    </div>
+                    @if (lineError(line, i, 'itemName') ?? lineError(line, i, 'productId'); as msg) {
+                      <small class="err">{{ msg }}</small>
+                    }
+                  </div>
+
+                  <div class="cell" role="cell">
+                    <input class="in num" formControlName="quantity" inputmode="decimal" [attr.aria-label]="'Quantity, line ' + (i + 1)" />
+                    @if (lineError(line, i, 'quantity'); as msg) {
+                      <small class="err">{{ msg }}</small>
+                    }
+                  </div>
+
+                  <div class="cell" role="cell">
+                    <input class="in" formControlName="unitOfMeasure" list="unit-options" [attr.aria-label]="'Unit, line ' + (i + 1)" />
+                    @if (lineError(line, i, 'unitOfMeasure'); as msg) {
+                      <small class="err">{{ msg }}</small>
+                    }
+                  </div>
+
+                  <div class="cell" role="cell">
+                    <div class="input-prefix">
+                      <span aria-hidden="true">$</span>
+                      <input class="in" formControlName="unitPrice" inputmode="decimal" placeholder="0.00" [attr.aria-label]="'Rate, line ' + (i + 1)" />
+                    </div>
+                    @if (lineError(line, i, 'unitPrice'); as msg) {
+                      <small class="err">{{ msg }}</small>
+                    }
+                  </div>
+
+                  <div class="cell" role="cell">
+                    <div class="discount">
+                      <select
+                        class="in"
+                        formControlName="discountType"
+                        [attr.aria-label]="'Discount type, line ' + (i + 1)"
+                        (change)="setDiscountType(line, $any($event.target).value)"
+                      >
+                        <option value="NONE">None</option>
+                        <option value="PERCENT">%</option>
+                        <option value="AMOUNT">$</option>
+                      </select>
+                      @if (line.controls.discountType.value !== 'NONE') {
+                        <input
+                          class="in num"
+                          formControlName="discountValue"
+                          inputmode="decimal"
+                          [placeholder]="line.controls.discountType.value === 'PERCENT' ? '10' : '0.00'"
+                          [attr.aria-label]="'Discount, line ' + (i + 1)"
+                        />
+                      }
+                    </div>
+                    @if (lineError(line, i, 'discount'); as msg) {
+                      <small class="err">{{ msg }}</small>
+                    } @else if (lineResult(i); as r) {
+                      @if (r.discountAmount !== '0.00') {
+                        <small class="hint">−{{ r.discountAmount | money: currency() }}</small>
+                      }
+                    }
+                  </div>
+
+                  <div class="cell num amount" role="cell" [class.is-stale]="stale()">
+                    @if (lineResult(i); as r) {
+                      <strong>{{ r.lineTotal | money: currency() }}</strong>
+                      @if (r.taxAmount !== '0.00') {
+                        <small class="hint">+ {{ r.taxAmount | money: currency() }} tax</small>
+                      }
+                    } @else {
+                      <span class="muted">—</span>
+                    }
+                  </div>
+
+                  <div class="cell cell--actions" role="cell">
+                    <button
+                      type="button"
+                      class="icon-btn"
+                      [class.has-error]="detailsHaveError(line, i)"
+                      [attr.aria-expanded]="expanded().has(line)"
+                      [attr.aria-label]="'More details, line ' + (i + 1)"
+                      matTooltip="Description, type, tax, notes"
+                      (click)="toggleDetails(line)"
+                    >
+                      <span class="material-icons" aria-hidden="true">{{ expanded().has(line) ? 'expand_less' : 'tune' }}</span>
+                    </button>
+                    <button type="button" class="icon-btn" [disabled]="first" [attr.aria-label]="'Move line ' + (i + 1) + ' up'" (click)="moveLine(i, -1)">
+                      <span class="material-icons" aria-hidden="true">arrow_upward</span>
+                    </button>
+                    <button type="button" class="icon-btn" [disabled]="last" [attr.aria-label]="'Move line ' + (i + 1) + ' down'" (click)="moveLine(i, 1)">
+                      <span class="material-icons" aria-hidden="true">arrow_downward</span>
+                    </button>
+                    <button type="button" class="icon-btn" [disabled]="lines.length >= maxLines" [attr.aria-label]="'Duplicate line ' + (i + 1)" (click)="duplicateLine(i)">
+                      <span class="material-icons" aria-hidden="true">content_copy</span>
+                    </button>
+                    <button type="button" class="icon-btn icon-btn--danger" [attr.aria-label]="'Remove line ' + (i + 1)" (click)="removeLine(i)">
+                      <span class="material-icons" aria-hidden="true">delete_outline</span>
+                    </button>
+                  </div>
+                </div>
+
+                @if (expanded().has(line) || detailsHaveError(line, i)) {
+                  <div class="grid__details">
+                    <div class="field span-2">
+                      <label [for]="'desc-' + i">Description</label>
+                      <textarea [id]="'desc-' + i" rows="2" formControlName="description" placeholder="Shown on the invoice under the item"></textarea>
+                    </div>
+                    <div class="field">
+                      <label [for]="'type-' + i">Type</label>
+                      <select [id]="'type-' + i" formControlName="productType">
+                        @for (t of types; track t.value) {
+                          <option [value]="t.value">{{ t.label }}</option>
+                        }
+                      </select>
+                      <small class="hint">Charges (delivery, setup…) are totalled separately.</small>
+                    </div>
+                    <div class="field">
+                      <label [for]="'tax-' + i">Tax category</label>
+                      <select [id]="'tax-' + i" formControlName="taxCategoryId">
+                        <option value="" disabled>Choose…</option>
+                        @for (t of taxCategories(); track t.id) {
+                          <option [value]="t.id">{{ t.name }}{{ t.isActive ? '' : ' (inactive)' }}</option>
+                        }
+                      </select>
+                      @if (lineError(line, i, 'taxCategoryId'); as msg) {
+                        <small class="err">{{ msg }}</small>
+                      }
+                    </div>
+                    <div class="field">
+                      <span class="label-spacer" aria-hidden="true">&nbsp;</span>
+                      <label class="check">
+                        <input type="checkbox" formControlName="isTaxable" />
+                        <span>Taxable</span>
+                      </label>
+                    </div>
+                    <div class="field span-3">
+                      <label [for]="'notes-' + i">Line note</label>
+                      <input [id]="'notes-' + i" formControlName="itemNotes" placeholder="e.g. colour, setup instructions" />
+                    </div>
+                    @if (lineResult(i); as r) {
+                      @if (r.taxes.length) {
+                        <p class="hint span-3">
+                          Tax on {{ r.taxableAmount | money: currency() }}:
+                          @for (t of r.taxes; track t.taxRateId; let lastTax = $last) {
+                            {{ t.name }} {{ t.ratePercent | trimZeros }}% = {{ t.taxAmount | money: currency() }}{{ lastTax ? '' : ', ' }}
+                          }
+                        </p>
+                      }
+                    }
+                  </div>
+                }
+              </div>
+            } @empty {
+              <div class="grid__empty">
+                <span class="material-icons" aria-hidden="true">playlist_add</span>
+                <p>No lines yet.</p>
+              </div>
+            }
+          </div>
+          <datalist id="unit-options">
+            <option value="Each"></option>
+            <option value="Hour"></option>
+            <option value="Day"></option>
+            <option value="Set"></option>
+            <option value="Bundle"></option>
+          </datalist>
+
+          <div class="lines-actions">
+            <button type="button" class="btn-ghost" [disabled]="lines.length >= maxLines" (click)="addLine()">
+              <span class="material-icons" aria-hidden="true">add</span> Add line
+            </button>
+          </div>
+        </section>
+
+        <!-- Notes -->
+        <section class="card" aria-labelledby="sec-notes">
+          <h2 id="sec-notes">Notes and terms</h2>
+          <div class="form-grid">
+            <div class="field span-2">
+              <label for="notes">Notes to the customer</label>
+              <textarea id="notes" rows="3" formControlName="notes" placeholder="Shown on the invoice"></textarea>
+            </div>
+            <div class="field span-2">
+              <label for="termsAndConditions">Terms and conditions</label>
+              <textarea id="termsAndConditions" rows="4" formControlName="termsAndConditions"></textarea>
+              <small class="hint">Starts from the company default; changes apply to this invoice only.</small>
+            </div>
+            <div class="field span-2">
+              <label for="internalNotes">Internal notes</label>
+              <textarea id="internalNotes" rows="2" formControlName="internalNotes" placeholder="Never shown to the customer"></textarea>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Totals -->
+      <aside class="editor__aside">
+        <section class="card totals-card" aria-labelledby="sec-totals" aria-live="polite">
+          <div class="totals-card__head">
+            <h2 id="sec-totals">Totals</h2>
+            @if (calculating()) {
+              <span class="muted small">Updating…</span>
+            } @else if (stale() && totals()) {
+              <span class="muted small">Out of date</span>
+            }
+          </div>
+
+          <div class="field discount-field">
+            <label for="invoiceDiscountType">Invoice discount</label>
+            <div class="discount">
+              <select
+                id="invoiceDiscountType"
+                class="in"
+                formControlName="discountType"
+                (change)="setDiscountType(null, $any($event.target).value)"
+              >
+                <option value="NONE">None</option>
+                <option value="PERCENT">Percent</option>
+                <option value="AMOUNT">Amount</option>
+              </select>
+              @if (form.controls.discountType.value !== 'NONE') {
+                <input
+                  class="in num"
+                  formControlName="discountValue"
+                  inputmode="decimal"
+                  aria-label="Invoice discount"
+                  [placeholder]="form.controls.discountType.value === 'PERCENT' ? '10' : '0.00'"
+                />
+              }
+            </div>
+            @if (form.controls.discountValue.errors?.['server'] ?? calcErrors()['discountValue']; as msg) {
+              <small class="err">{{ msg }}</small>
+            } @else if (discountMessage(form.errors); as msg) {
+              <small class="err">{{ msg }}</small>
+            } @else {
+              <small class="hint">Spread across all lines before tax.</small>
+            }
+          </div>
+
+          @if (totals(); as t) {
+            <dl class="totals" [class.is-stale]="stale()">
+              <div><dt>Items</dt><dd>{{ t.itemsSubtotal | money: currency() }}</dd></div>
+              @if (t.chargesSubtotal !== '0.00') {
+                <div><dt>Additional charges</dt><dd>{{ t.chargesSubtotal | money: currency() }}</dd></div>
+              }
+              <div><dt>Subtotal</dt><dd>{{ t.subtotal | money: currency() }}</dd></div>
+              @if (t.lineDiscountTotal !== '0.00') {
+                <div class="totals__sub"><dt>Line discounts</dt><dd>−{{ t.lineDiscountTotal | money: currency() }}</dd></div>
+              }
+              @if (t.invoiceDiscountAmount !== '0.00') {
+                <div class="totals__sub"><dt>Invoice discount</dt><dd>−{{ t.invoiceDiscountAmount | money: currency() }}</dd></div>
+              }
+              @if (t.discountTotal !== '0.00') {
+                <div><dt>Net</dt><dd>{{ t.netTotal | money: currency() }}</dd></div>
+              }
+              @for (tax of preview()!.taxSummary; track tax.taxRateId) {
+                <div class="totals__sub">
+                  <dt>{{ tax.name }} ({{ tax.ratePercent | trimZeros }}%)</dt>
+                  <dd>{{ tax.taxAmount | money: currency() }}</dd>
+                </div>
+              }
+              <div><dt>Tax</dt><dd>{{ t.taxTotal | money: currency() }}</dd></div>
+              <div class="totals__grand"><dt>Total</dt><dd>{{ t.grandTotal | money: currency() }}</dd></div>
+            </dl>
+            <p class="hint totals-note">
+              Tax rates in effect on {{ preview()!.taxDate }}.
+              @if (customer()?.isTaxExempt) {
+                Customer is tax exempt.
+              }
+              Final amounts are recalculated when the invoice is issued.
+            </p>
+          } @else {
+            <p class="muted totals-empty">Totals appear once a line has an item, quantity and rate.</p>
+          }
+
+          @if (calcError(); as msg) {
+            <div class="alert alert--error calc-alert" role="alert">
+              <span class="material-icons" aria-hidden="true">error_outline</span>{{ msg }}
+            </div>
+          }
+        </section>
+      </aside>
+    </div>
+
+    <div class="form-actions">
+      <a class="btn-ghost" [routerLink]="invoice() ? ['/admin/invoices', invoice()!.id] : '/admin/invoices'">Cancel</a>
+      <button type="submit" class="btn-ghost" [disabled]="saving()">
+        {{ saving() ? 'Saving…' : 'Save draft' }}
+      </button>
+      <button type="button" class="btn-gold" [disabled]="saving()" (click)="save(true)">
+        <span class="material-icons" aria-hidden="true">task_alt</span> Save and issue
+      </button>
+    </div>
+  </form>
+}

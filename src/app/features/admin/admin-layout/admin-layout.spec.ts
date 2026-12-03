@@ -10,6 +10,7 @@ describe('navForRole', () => {
         '/admin',
         '/admin/events',
         '/admin/pricing',
+        '/admin/invoices',
         '/admin/customers',
         '/admin/products',
         '/admin/settings',
@@ -21,7 +22,7 @@ describe('navForRole', () => {
   });
 
   it('gives regular users the business screens but hides admin-only items and empty sections', () => {
-    expect(links(RoleCode.USER)).toEqual(['/admin/customers', '/admin/products', '/admin/profile']);
+    expect(links(RoleCode.USER)).toEqual(['/admin/invoices', '/admin/customers', '/admin/products', '/admin/profile']);
     expect(navForRole(RoleCode.USER).map((s) => s.title)).toEqual(['Business', 'Account']);
   });
 });

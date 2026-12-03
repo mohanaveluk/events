@@ -286,6 +286,10 @@ src/
             │   │                         #   totals-panel (server /calculate preview)
             │   ├── invoice-detail/       # actions: issue, send, cancel, revise, credit note, PDF, history
             │   └── invoice-preview/
+            │   # As built in step 8: lines reorder with up/down buttons (no CDK drag; keyboard
+            │   # friendly, no new dependency); pickers are mat-autocomplete inside the editor;
+            │   # the preview prints from the browser until PDFs arrive in step 9; "Sent" and
+            │   # PDF/email actions also wait for step 9. USER home is now /admin/invoices.
             ├── payments/                 # ADMIN
             ├── transactions/             # ADMIN
             ├── taxes/                    # ADMIN

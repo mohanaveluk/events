@@ -36,6 +36,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
   {
     title: 'Business',
     items: [
+      { label: 'Invoices', icon: 'receipt_long', link: '/admin/invoices', exact: false },
       { label: 'Customers', icon: 'groups', link: '/admin/customers', exact: false },
       { label: 'Products & Services', icon: 'inventory_2', link: '/admin/products', exact: false },
     ],

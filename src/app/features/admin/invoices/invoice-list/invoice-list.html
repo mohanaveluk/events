@@ -1,0 +1,167 @@
+<div class="page-head">
+  <div>
+    <h1>Invoices</h1>
+    <p>Drafts can be changed freely. Issued invoices are locked; corrections go through a revision or a credit note.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn-gold" routerLink="/admin/invoices/new">
+      <span class="material-icons" aria-hidden="true">add</span> New invoice
+    </a>
+  </div>
+</div>
+
+<div class="toolbar">
+  <label class="search">
+    <span class="material-icons" aria-hidden="true">search</span>
+    <input
+      type="search"
+      placeholder="Number, customer, event or reference…"
+      aria-label="Search invoices"
+      [value]="search()"
+      (input)="onSearch($any($event.target).value)"
+    />
+  </label>
+  <select class="filter" aria-label="Status" [value]="status()" (change)="setFilter('status', $any($event.target).value)">
+    @for (s of statusFilters; track s.value) {
+      <option [value]="s.value">{{ s.label }}</option>
+    }
+  </select>
+  <select class="filter" aria-label="Payment" [value]="paymentStatus()" (change)="setFilter('payment', $any($event.target).value)">
+    @for (s of paymentFilters; track s.value) {
+      <option [value]="s.value">{{ s.label }}</option>
+    }
+  </select>
+  <label class="date-filter">
+    <span>Issued from</span>
+    <input type="date" class="filter" [value]="dateFrom()" (change)="setFilter('from', $any($event.target).value)" />
+  </label>
+  <label class="date-filter">
+    <span>to</span>
+    <input type="date" class="filter" [value]="dateTo()" (change)="setFilter('to', $any($event.target).value)" />
+  </label>
+  @if (filtered()) {
+    <button type="button" class="btn-link" (click)="clearFilters()">Clear</button>
+  }
+  <span class="toolbar__count">{{ total() }} {{ total() === 1 ? 'invoice' : 'invoices' }}</span>
+</div>
+
+<div class="table-wrap">
+  @if (result.isLoading()) {
+    <mat-progress-bar class="loading-bar" mode="indeterminate" />
+  }
+
+  <table
+    mat-table
+    class="data-table"
+    [dataSource]="rows()"
+    matSort
+    [matSortActive]="sort().active"
+    [matSortDirection]="sort().direction"
+    (matSortChange)="onSort($event)"
+  >
+    <ng-container matColumnDef="number">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header>Invoice</th>
+      <td mat-cell *matCellDef="let i">
+        @if (i.invoiceNumber) {
+          <span class="mono">{{ i.invoiceNumber }}</span>
+        } @else {
+          <span class="muted">Draft{{ i.revisionNo > 1 ? ' revision' : '' }}</span>
+        }
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="customer">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header>Customer</th>
+      <td mat-cell *matCellDef="let i">
+        <div class="cell-main">
+          <strong>{{ i.billToName }}</strong>
+          <small class="mono">{{ i.customerCode }}</small>
+        </div>
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="event">
+      <th mat-header-cell *matHeaderCellDef>Event</th>
+      <td mat-cell *matCellDef="let i">
+        @if (i.eventName) {
+          <div class="cell-main">
+            <span>{{ i.eventName }}</span>
+            @if (i.eventDate) {
+              <small>{{ i.eventDate | dayjsDate: 'MMM D, YYYY' }}</small>
+            }
+          </div>
+        } @else {
+          <span class="muted">—</span>
+        }
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="issued">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header>Issued</th>
+      <td mat-cell *matCellDef="let i" class="nowrap">{{ (i.issueDate | dayjsDate: 'MMM D, YYYY') || '—' }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="due">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header>Due</th>
+      <td mat-cell *matCellDef="let i" class="nowrap" [class.overdue]="i.isOverdue">
+        {{ (i.dueDate | dayjsDate: 'MMM D, YYYY') || '—' }}
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="total">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header class="num">Total</th>
+      <td mat-cell *matCellDef="let i" class="num amount">{{ i.grandTotal | money: i.currency }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="balance">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header class="num">Balance</th>
+      <td mat-cell *matCellDef="let i" class="num amount" [class.muted]="i.status !== 'ISSUED'">
+        {{ i.status === 'ISSUED' ? (i.balanceDue | money: i.currency) : '—' }}
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="status">
+      <th mat-header-cell *matHeaderCellDef>Status</th>
+      <td mat-cell *matCellDef="let i">
+        @let b = statusBadge(i.displayStatus);
+        <span [class]="'badge badge--' + b.tone">{{ b.label }}</span>
+      </td>
+    </ng-container>
+
+    <tr mat-header-row *matHeaderRowDef="columns"></tr>
+    <tr
+      mat-row
+      *matRowDef="let row; columns: columns"
+      (click)="open(row)"
+      (keydown.enter)="open(row)"
+      tabindex="0"
+      [attr.aria-label]="'Open ' + (row.invoiceNumber ?? 'draft for ' + row.billToName)"
+    ></tr>
+  </table>
+
+  @if (!result.isLoading() && rows().length === 0) {
+    <div class="table-empty">
+      @if (result.error()) {
+        <span class="material-icons" aria-hidden="true">cloud_off</span>
+        <p>Invoices could not be loaded.</p>
+        <button type="button" class="btn-ghost" (click)="result.reload()">Try again</button>
+      } @else if (filtered()) {
+        <span class="material-icons" aria-hidden="true">search_off</span>
+        <p>No invoices match these filters.</p>
+      } @else {
+        <span class="material-icons" aria-hidden="true">receipt_long</span>
+        <p>No invoices yet. Start one from a customer and your product catalogue.</p>
+        <a class="btn-gold" routerLink="/admin/invoices/new">New invoice</a>
+      }
+    </div>
+  }
+
+  <mat-paginator
+    [length]="total()"
+    [pageIndex]="pageIndex()"
+    [pageSize]="pageSize()"
+    [pageSizeOptions]="[10, 25, 50, 100]"
+    (page)="onPage($event)"
+    aria-label="Invoice pages"
+  />
+</div>

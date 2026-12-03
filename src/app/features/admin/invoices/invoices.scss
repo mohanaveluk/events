@@ -1,0 +1,117 @@
+// Styles shared by the invoice screens (list, editor, detail, preview).
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  background: #efeae0;
+  color: #6f6656;
+
+  &--info {
+    background: #e7f0fb;
+    color: #24578f;
+  }
+
+  &--warn {
+    background: #fdf1dc;
+    color: #8a5a12;
+  }
+
+  &--ok {
+    background: #e3f4e8;
+    color: #22693b;
+  }
+
+  &--bad {
+    background: #fde4e1;
+    color: #a5342a;
+  }
+}
+
+.amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.totals {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.92rem;
+
+  > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  dt {
+    color: var(--brand-muted);
+  }
+
+  dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .totals__sub dt {
+    padding-left: 12px;
+    font-size: 0.85rem;
+  }
+
+  .totals__grand {
+    border-top: 1.5px solid #e4ddcd;
+    padding-top: 10px;
+    margin-top: 4px;
+    font-size: 1.12rem;
+    font-weight: 600;
+
+    dt {
+      color: var(--brand-ink);
+    }
+  }
+
+  .totals__balance dd {
+    font-weight: 600;
+  }
+}
+
+.date-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: var(--brand-muted);
+}
+
+.btn-link {
+  border: none;
+  background: none;
+  padding: 4px 6px;
+  color: var(--brand-gold-dark);
+  font-family: var(--font-body);
+  font-size: 0.88rem;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+td.overdue {
+  color: #a5342a;
+  font-weight: 500;
+}
+
+.date-filter .filter {
+  background-image: none;
+  padding-right: 12px;
+}
+
+.nowrap {
+  white-space: nowrap;
+}

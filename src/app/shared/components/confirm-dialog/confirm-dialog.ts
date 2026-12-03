@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, Injectable } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, Injectable, signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { map, Observable } from 'rxjs';
 
@@ -10,6 +10,9 @@ export interface ConfirmOptions {
   /** Red confirm button for destructive actions. */
   danger?: boolean;
   icon?: string;
+  /** Shows a required text box (e.g. a cancellation reason); the dialog then returns its text. */
+  reasonLabel?: string;
+  reasonPlaceholder?: string;
 }
 
 @Component({
@@ -23,13 +26,26 @@ export interface ConfirmOptions {
       </span>
       <h2 mat-dialog-title>{{ data.title }}</h2>
       <p>{{ data.message }}</p>
+      @if (data.reasonLabel) {
+        <label class="confirm__reason">
+          <span>{{ data.reasonLabel }} <span class="req">*</span></span>
+          <textarea
+            rows="3"
+            maxlength="500"
+            [placeholder]="data.reasonPlaceholder ?? ''"
+            [value]="reason()"
+            (input)="reason.set($any($event.target).value)"
+            cdkFocusInitial
+          ></textarea>
+        </label>
+      }
       <div class="confirm__actions">
         <button type="button" class="btn-ghost" (click)="ref.close(false)">{{ data.cancelText ?? 'Cancel' }}</button>
         <button
           type="button"
           [class]="data.danger ? 'btn-danger' : 'btn-gold'"
-          (click)="ref.close(true)"
-          cdkFocusInitial
+          [disabled]="!!data.reasonLabel && !reason().trim()"
+          (click)="ref.close(data.reasonLabel ? reason().trim() : true)"
         >
           {{ data.confirmText ?? 'Confirm' }}
         </button>
@@ -48,11 +64,20 @@ export interface ConfirmOptions {
       font-family: var(--font-body); font-weight: 500; cursor: pointer;
     }
     .btn-danger:hover { filter: brightness(1.08); }
+    .btn-danger[disabled], .btn-gold[disabled] { opacity: 0.5; cursor: not-allowed; }
+    .confirm__reason { display: flex; flex-direction: column; gap: 6px; text-align: left; margin: -8px 0 20px; font-size: 0.85rem; font-weight: 500; }
+    .confirm__reason .req { color: #c0392b; }
+    .confirm__reason textarea {
+      width: 100%; padding: 10px 12px; border: 1.5px solid #e4ddcd; border-radius: 10px; resize: vertical;
+      font-family: var(--font-body); font-size: 0.94rem; font-weight: 400;
+    }
+    .confirm__reason textarea:focus { outline: none; border-color: var(--brand-gold); }
   `,
 })
 export class ConfirmDialogComponent {
   protected readonly data = inject<ConfirmOptions>(MAT_DIALOG_DATA);
-  protected readonly ref = inject(MatDialogRef<ConfirmDialogComponent, boolean>);
+  protected readonly ref = inject(MatDialogRef<ConfirmDialogComponent, boolean | string>);
+  protected readonly reason = signal('');
 }
 
 /** `confirm.ask({...}).subscribe(ok => ...)`: a styled replacement for window.confirm. */
@@ -62,7 +87,7 @@ export class ConfirmService {
 
   ask(options: ConfirmOptions): Observable<boolean> {
     return this.dialog
-      .open<ConfirmDialogComponent, ConfirmOptions, boolean>(ConfirmDialogComponent, {
+      .open<ConfirmDialogComponent, ConfirmOptions, boolean | string>(ConfirmDialogComponent, {
         data: options,
         autoFocus: 'dialog',
         restoreFocus: true,
@@ -70,5 +95,19 @@ export class ConfirmService {
       })
       .afterClosed()
       .pipe(map((ok) => ok === true));
+  }
+
+  /** Like ask(), with a required reason box: emits the trimmed reason, or null when cancelled. */
+  askReason(options: ConfirmOptions & { reasonLabel: string }): Observable<string | null> {
+    return this.dialog
+      .open<ConfirmDialogComponent, ConfirmOptions, boolean | string>(ConfirmDialogComponent, {
+        data: options,
+        autoFocus: 'first-tabbable',
+        restoreFocus: true,
+        panelClass: 'pe-confirm-panel',
+        width: '460px',
+      })
+      .afterClosed()
+      .pipe(map((r) => (typeof r === 'string' && r ? r : null)));
   }
 }

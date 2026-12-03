@@ -208,3 +208,84 @@ img {
 .pricing-viewer-panel .mat-mdc-dialog-container {
   --mdc-dialog-container-color: transparent;
 }
+
+// ---------------------------------------------------------------------------
+// Autocomplete options in the invoice editor (panels render outside components)
+// ---------------------------------------------------------------------------
+.mat-mdc-autocomplete-panel {
+  .opt {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-family: var(--font-body);
+
+    small {
+      color: var(--brand-muted);
+      font-size: 0.78rem;
+    }
+
+    .chip {
+      padding: 1px 8px;
+      border-radius: 999px;
+      background: #e3f4e8;
+      color: #22693b;
+    }
+  }
+
+  .opt--product {
+    justify-content: space-between;
+    width: 100%;
+
+    > span:first-child {
+      display: flex;
+      gap: 8px;
+      align-items: baseline;
+    }
+  }
+
+  .opt__rate {
+    color: var(--brand-muted);
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .opt-add {
+    border-top: 1px solid #eee6d6;
+    color: var(--brand-gold-dark);
+
+    .material-icons {
+      font-size: 18px;
+      vertical-align: -4px;
+      margin-right: 6px;
+    }
+  }
+}
+
+.product-panel.mat-mdc-autocomplete-panel {
+  min-width: 420px;
+}
+
+// ---------------------------------------------------------------------------
+// Printing (invoice preview): only the page content, no back-office chrome
+// ---------------------------------------------------------------------------
+@media print {
+  .admin__sidebar,
+  .admin__topbar,
+  .toast-container {
+    display: none !important;
+  }
+
+  .admin,
+  .admin__main,
+  .admin__content {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+
+  body {
+    background: #fff !important;
+  }
+}

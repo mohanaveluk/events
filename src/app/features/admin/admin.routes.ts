@@ -5,7 +5,7 @@ import { AdminLayoutComponent } from './admin-layout/admin-layout';
 
 /**
  * Back-office routes (lazy-loaded from app.routes, which requires sign-in).
- * Customers and products are for every signed-in user; website content and settings are ADMIN-only.
+ * Customers, products and invoices are for every signed-in user; website content and settings are ADMIN-only.
  * The API enforces the same rules independently.
  */
 const ADMIN_ROUTES: Routes = [
@@ -66,6 +66,36 @@ const ADMIN_ROUTES: Routes = [
         title: 'Edit product · Palmo Events',
         loadComponent: () =>
           import('./products/product-form/product-form').then((m) => m.ProductFormComponent),
+      },
+      {
+        path: 'invoices',
+        title: 'Invoices · Palmo Events',
+        loadComponent: () =>
+          import('./invoices/invoice-list/invoice-list').then((m) => m.InvoiceListComponent),
+      },
+      {
+        path: 'invoices/new',
+        title: 'New invoice · Palmo Events',
+        loadComponent: () =>
+          import('./invoices/invoice-editor/invoice-editor').then((m) => m.InvoiceEditorComponent),
+      },
+      {
+        path: 'invoices/:id',
+        title: 'Invoice · Palmo Events',
+        loadComponent: () =>
+          import('./invoices/invoice-detail/invoice-detail').then((m) => m.InvoiceDetailComponent),
+      },
+      {
+        path: 'invoices/:id/edit',
+        title: 'Edit invoice · Palmo Events',
+        loadComponent: () =>
+          import('./invoices/invoice-editor/invoice-editor').then((m) => m.InvoiceEditorComponent),
+      },
+      {
+        path: 'invoices/:id/preview',
+        title: 'Invoice preview · Palmo Events',
+        loadComponent: () =>
+          import('./invoices/invoice-preview/invoice-preview').then((m) => m.InvoicePreviewComponent),
       },
 
       // --- Settings (ADMIN) ---------------------------------------------------------

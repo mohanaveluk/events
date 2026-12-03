@@ -26,9 +26,14 @@
           {{ c.isActive ? 'Deactivate' : 'Reactivate' }}
         </button>
       }
-      <a class="btn-gold" [routerLink]="['/admin/customers', c.id, 'edit']">
+      <a class="btn-ghost" [routerLink]="['/admin/customers', c.id, 'edit']">
         <span class="material-icons" aria-hidden="true">edit</span> Edit
       </a>
+      @if (c.isActive) {
+        <a class="btn-gold" routerLink="/admin/invoices/new" [queryParams]="{ customerId: c.id }">
+          <span class="material-icons" aria-hidden="true">receipt_long</span> New invoice
+        </a>
+      }
     </div>
   </div>
 

@@ -13,7 +13,7 @@ export function applyServerErrors(form: FormGroup, err: unknown): string {
 
   const unmatched: ApiFieldError[] = [];
   for (const d of details) {
-    const control: AbstractControl | null = form.get(d.field);
+    const control: AbstractControl | null = form.get(controlPath(d.field));
     if (control) {
       control.setErrors({ ...(control.errors ?? {}), server: d.message });
       control.markAsTouched();
@@ -25,6 +25,9 @@ export function applyServerErrors(form: FormGroup, err: unknown): string {
     ? `${message}: ${unmatched.map((d) => d.message).join('; ')}`
     : 'Please correct the highlighted fields.';
 }
+
+/** API field path to a form path: `items[2].quantity` -> `items.2.quantity`. */
+export const controlPath = (field: string): string => field.replace(/\[(\d+)\]/g, '.$1');
 
 /** Trimmed string, or null when blank: matches how the API clears optional fields. */
 export const blankToNull = (v: string | null | undefined): string | null => {
