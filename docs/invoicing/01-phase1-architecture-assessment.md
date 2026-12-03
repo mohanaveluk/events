@@ -95,7 +95,7 @@ Delivery, setup, pickup, decoration labor and cleaning are products with `produc
 
 ### D6. Money handling
 - MySQL `DECIMAL(12,2)` for amounts, `DECIMAL(12,3)` for quantities, and `DECIMAL(7,4)` for tax rates (8.2500%).
-- Backend math uses **`decimal.js`**. A TypeORM column transformer maps DECIMAL to `Decimal`, so floats never touch money.
+- Backend math uses **`decimal.js`**, so floats never touch money. *(Built in step 6:)* DECIMAL columns are read and written as fixed-scale strings (`"125.00"`). They become `Decimal` only inside the calculators (`common/money/decimal.ts`). This replaced the planned column transformer, so API responses never carry a `Decimal` object or an exponent.
 - Rounding mode and level (per-line vs per-invoice) live in `company_settings`. The default is half-up, per line, to cents.
 - Order of operations: line subtotal → line discount → prorate invoice-level discount across lines → taxable base per line → tax per rate → totals.
 - **The server is authoritative.** Angular sends only quantities, prices, discounts and selections. A `POST /invoices/calculate` endpoint returns server-computed totals for live preview (debounced), so the screen and the PDF always agree.
@@ -361,12 +361,12 @@ Each step ends with: build passes, tests pass, migrations run against a clean My
 | 3 | Auth: users, roles, refresh tokens, password reset, guards, seed ADMIN, audit interceptor + `audit_logs` | api |
 | 4 | Frontend auth: environments, real AuthService, interceptors, login/reset screens, guards, role-filtered admin nav | web |
 | 5 | Company settings, customers, product categories, products, tax categories (API + UI) | both |
-| 6 | **Money and tax core:** Decimal transformer, `TaxCalculatorService`, `InvoiceCalculatorService`, with exhaustive unit tests *before* any invoice UI | api |
+| 6 | **Money and tax core:** decimal helpers, `TaxCalculatorService`, `InvoiceCalculatorService`, with exhaustive unit tests *before* any invoice UI. Also the tax jurisdictions and dated rates (tables, ADMIN API, `TaxRateResolver`), so step 7 can price real invoices | api |
 | 7 | Invoices: drafts, `/calculate`, issue (numbering), cancel, revise, credit notes, history | api |
 | 8 | Invoice editor UI (FormArray grid, pickers, quick-add, live totals), list, detail, preview | web |
 | 9 | GCS storage, documents, PDF (invoice, receipt, credit note), Nodemailer + email log + 9 templates | api |
 | 10 | Payments + adjustments + receipts; business transactions + closure/reopen rules (API + UI) | both |
-| 11 | Tax jurisdictions and rates UI; tax reports (accrual vs cash) | both |
+| 11 | Tax jurisdictions and rates UI (the API exists from step 6); tax reports (accrual vs cash) | both |
 | 12 | Reports + CSV/XLSX export; finance dashboard + charts | both |
 | 13 | Audit-log viewer, user admin UI, overdue job | both |
 | 14 | E2E financial scenario tests (the brief's 12 scenarios), regression check of the public site, deployment docs | both |
