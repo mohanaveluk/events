@@ -1,0 +1,180 @@
+<div class="page-head">
+  <div>
+    <h1>Products and services</h1>
+    <p>Everything you rent, sell or charge for. Invoices copy these details, so changes never alter past invoices.</p>
+  </div>
+  <div class="page-head__actions">
+    @if (auth.isAdmin()) {
+      <a class="btn-ghost" routerLink="/admin/settings/product-categories">
+        <span class="material-icons" aria-hidden="true">category</span> Categories
+      </a>
+    }
+    <a class="btn-gold" routerLink="/admin/products/new">
+      <span class="material-icons" aria-hidden="true">add</span> New product
+    </a>
+  </div>
+</div>
+
+<div class="toolbar">
+  <label class="search">
+    <span class="material-icons" aria-hidden="true">search</span>
+    <input
+      type="search"
+      placeholder="Name, code or description…"
+      aria-label="Search products"
+      [value]="search()"
+      (input)="onSearch($any($event.target).value)"
+    />
+  </label>
+  <select class="filter" aria-label="Category" [value]="categoryId()" (change)="setFilter('category', $any($event.target).value)">
+    <option value="">All categories</option>
+    @for (c of categories.value() ?? []; track c.id) {
+      <option [value]="c.id">{{ c.name }}{{ c.isActive ? '' : ' (inactive)' }}</option>
+    }
+  </select>
+  <select class="filter" aria-label="Type" [value]="type()" (change)="setFilter('type', $any($event.target).value)">
+    <option value="">All types</option>
+    @for (t of types; track t.value) {
+      <option [value]="t.value">{{ t.label }}</option>
+    }
+  </select>
+  <select class="filter" aria-label="Status" [value]="status()" (change)="setFilter('status', $any($event.target).value)">
+    <option value="active">Active</option>
+    <option value="inactive">Inactive</option>
+    <option value="all">All statuses</option>
+  </select>
+  <span class="toolbar__count">{{ total() }} {{ total() === 1 ? 'item' : 'items' }}</span>
+</div>
+
+<div class="table-wrap">
+  @if (result.isLoading()) {
+    <mat-progress-bar class="loading-bar" mode="indeterminate" />
+  }
+
+  <table
+    mat-table
+    class="data-table"
+    [dataSource]="rows()"
+    matSort
+    [matSortActive]="sort().active"
+    [matSortDirection]="sort().direction"
+    (matSortChange)="onSort($event)"
+  >
+    <ng-container matColumnDef="name">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header>Name</th>
+      <td mat-cell *matCellDef="let p">
+        <div class="cell-product">
+          @if (p.imageUrl) {
+            <img [src]="p.imageUrl" alt="" loading="lazy" />
+          } @else {
+            <span class="thumb material-icons" aria-hidden="true">inventory_2</span>
+          }
+          <div class="cell-main">
+            <strong>{{ p.productName }}</strong>
+            <small>per {{ p.unitOfMeasure | lowercase }}</small>
+          </div>
+        </div>
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="code">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header>Code</th>
+      <td mat-cell *matCellDef="let p"><span class="mono">{{ p.productCode }}</span></td>
+    </ng-container>
+
+    <ng-container matColumnDef="category">
+      <th mat-header-cell *matHeaderCellDef>Category</th>
+      <td mat-cell *matCellDef="let p"><span class="chip">{{ p.categoryName }}</span></td>
+    </ng-container>
+
+    <ng-container matColumnDef="type">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header>Type</th>
+      <td mat-cell *matCellDef="let p">{{ typeLabel[p.productType] }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="rate">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header class="num">Rate</th>
+      <td mat-cell *matCellDef="let p" class="num">{{ p.defaultRate | money }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="cost">
+      <th mat-header-cell *matHeaderCellDef class="num">Cost</th>
+      <td mat-cell *matCellDef="let p" class="num muted">{{ p.costPrice | money }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="tax">
+      <th mat-header-cell *matHeaderCellDef>Tax</th>
+      <td mat-cell *matCellDef="let p">
+        @if (p.isTaxable) {
+          {{ p.taxCategoryName }}
+        } @else {
+          <span class="muted">Not taxable</span>
+        }
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="status">
+      <th mat-header-cell *matHeaderCellDef>Status</th>
+      <td mat-cell *matCellDef="let p">
+        <span class="status" [class.status--off]="!p.isActive">{{ p.isActive ? 'Active' : 'Inactive' }}</span>
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="actions">
+      <th mat-header-cell *matHeaderCellDef class="col-actions"><span class="visually-hidden">Actions</span></th>
+      <td mat-cell *matCellDef="let p" class="col-actions" (click)="$event.stopPropagation()">
+        <button type="button" class="icon-btn" [matMenuTriggerFor]="rowMenu" [attr.aria-label]="'Actions for ' + p.productName">
+          <span class="material-icons" aria-hidden="true">more_vert</span>
+        </button>
+        <mat-menu #rowMenu="matMenu" xPosition="before">
+          <a mat-menu-item [routerLink]="['/admin/products', p.id, 'edit']">
+            <span class="material-icons menu-icon" aria-hidden="true">edit</span> Edit
+          </a>
+          <button mat-menu-item type="button" (click)="toggleStatus(p)">
+            <span class="material-icons menu-icon" aria-hidden="true">{{ p.isActive ? 'block' : 'check_circle' }}</span>
+            {{ p.isActive ? 'Deactivate' : 'Activate' }}
+          </button>
+          <button mat-menu-item type="button" (click)="remove(p)">
+            <span class="material-icons menu-icon menu-icon--danger" aria-hidden="true">delete</span> Delete
+          </button>
+        </mat-menu>
+      </td>
+    </ng-container>
+
+    <tr mat-header-row *matHeaderRowDef="columns()"></tr>
+    <tr
+      mat-row
+      *matRowDef="let row; columns: columns()"
+      (click)="open(row)"
+      (keydown.enter)="open(row)"
+      tabindex="0"
+      [attr.aria-label]="'Edit ' + row.productName"
+    ></tr>
+  </table>
+
+  @if (!result.isLoading() && rows().length === 0) {
+    <div class="table-empty">
+      @if (result.error()) {
+        <span class="material-icons" aria-hidden="true">cloud_off</span>
+        <p>Products could not be loaded.</p>
+        <button type="button" class="btn-ghost" (click)="result.reload()">Try again</button>
+      } @else if (filtered()) {
+        <span class="material-icons" aria-hidden="true">search_off</span>
+        <p>No products match these filters.</p>
+      } @else {
+        <span class="material-icons" aria-hidden="true">inventory_2</span>
+        <p>Your catalogue is empty. Add chairs, decor, services and charges to use them on invoices.</p>
+        <a class="btn-gold" routerLink="/admin/products/new">New product</a>
+      }
+    </div>
+  }
+
+  <mat-paginator
+    [length]="total()"
+    [pageIndex]="pageIndex()"
+    [pageSize]="pageSize()"
+    [pageSizeOptions]="[10, 25, 50, 100]"
+    (page)="onPage($event)"
+    aria-label="Product pages"
+  />
+</div>

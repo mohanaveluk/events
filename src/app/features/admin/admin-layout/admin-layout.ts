@@ -34,6 +34,33 @@ export const ADMIN_NAV: AdminNavSection[] = [
     ],
   },
   {
+    title: 'Business',
+    items: [
+      { label: 'Customers', icon: 'groups', link: '/admin/customers', exact: false },
+      { label: 'Products & Services', icon: 'inventory_2', link: '/admin/products', exact: false },
+    ],
+  },
+  {
+    title: 'Settings',
+    items: [
+      { label: 'Company', icon: 'storefront', link: '/admin/settings', exact: true, roles: [RoleCode.ADMIN] },
+      {
+        label: 'Product Categories',
+        icon: 'category',
+        link: '/admin/settings/product-categories',
+        exact: false,
+        roles: [RoleCode.ADMIN],
+      },
+      {
+        label: 'Tax Categories',
+        icon: 'percent',
+        link: '/admin/settings/tax-categories',
+        exact: false,
+        roles: [RoleCode.ADMIN],
+      },
+    ],
+  },
+  {
     title: 'Account',
     items: [{ label: 'My Profile', icon: 'person', link: '/admin/profile', exact: false }],
   },

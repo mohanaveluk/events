@@ -5,7 +5,7 @@ import { AdminLayoutComponent } from './admin-layout/admin-layout';
 
 /**
  * Back-office routes (lazy-loaded from app.routes, which requires sign-in).
- * Website content management is ADMIN-only; every signed-in user has a profile.
+ * Customers and products are for every signed-in user; website content and settings are ADMIN-only.
  * The API enforces the same rules independently.
  */
 const ADMIN_ROUTES: Routes = [
@@ -24,6 +24,76 @@ const ADMIN_ROUTES: Routes = [
         title: 'My profile · Palmo Events',
         loadComponent: () => import('./profile/profile').then((m) => m.ProfileComponent),
       },
+      // --- Business (every signed-in user) ---------------------------------------
+      {
+        path: 'customers',
+        title: 'Customers · Palmo Events',
+        loadComponent: () =>
+          import('./customers/customer-list/customer-list').then((m) => m.CustomerListComponent),
+      },
+      {
+        path: 'customers/new',
+        title: 'New customer · Palmo Events',
+        loadComponent: () =>
+          import('./customers/customer-form/customer-form').then((m) => m.CustomerFormComponent),
+      },
+      {
+        path: 'customers/:id',
+        title: 'Customer · Palmo Events',
+        loadComponent: () =>
+          import('./customers/customer-detail/customer-detail').then((m) => m.CustomerDetailComponent),
+      },
+      {
+        path: 'customers/:id/edit',
+        title: 'Edit customer · Palmo Events',
+        loadComponent: () =>
+          import('./customers/customer-form/customer-form').then((m) => m.CustomerFormComponent),
+      },
+      {
+        path: 'products',
+        title: 'Products and services · Palmo Events',
+        loadComponent: () =>
+          import('./products/product-list/product-list').then((m) => m.ProductListComponent),
+      },
+      {
+        path: 'products/new',
+        title: 'New product · Palmo Events',
+        loadComponent: () =>
+          import('./products/product-form/product-form').then((m) => m.ProductFormComponent),
+      },
+      {
+        path: 'products/:id/edit',
+        title: 'Edit product · Palmo Events',
+        loadComponent: () =>
+          import('./products/product-form/product-form').then((m) => m.ProductFormComponent),
+      },
+
+      // --- Settings (ADMIN) ---------------------------------------------------------
+      {
+        path: 'settings',
+        title: 'Company settings · Palmo Events',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./settings/company-settings/company-settings').then((m) => m.CompanySettingsComponent),
+      },
+      {
+        path: 'settings/product-categories',
+        title: 'Product categories · Palmo Events',
+        canActivate: [adminGuard],
+        data: { kind: 'product-categories' },
+        loadComponent: () =>
+          import('./settings/reference-list/reference-list').then((m) => m.ReferenceListComponent),
+      },
+      {
+        path: 'settings/tax-categories',
+        title: 'Tax categories · Palmo Events',
+        canActivate: [adminGuard],
+        data: { kind: 'tax-categories' },
+        loadComponent: () =>
+          import('./settings/reference-list/reference-list').then((m) => m.ReferenceListComponent),
+      },
+
+      // --- Website content (ADMIN) ------------------------------------------------------
       {
         path: 'events',
         title: 'Admin · Manage Events',

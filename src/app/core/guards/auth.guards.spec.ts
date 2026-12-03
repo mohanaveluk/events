@@ -59,10 +59,10 @@ describe('auth guards', () => {
     expect(auth.hasRole).toHaveBeenCalledWith(RoleCode.ADMIN);
   });
 
-  it('adminHomeGuard sends non-admins to their profile', () => {
+  it('adminHomeGuard sends non-admins to Customers', () => {
     expect(run(adminHomeGuard)).toBe(true);
     auth.isAdmin.mockReturnValue(false);
-    expect(serialize(run(adminHomeGuard))).toBe('/admin/profile');
+    expect(serialize(run(adminHomeGuard))).toBe('/admin/customers');
   });
 
   it('guestGuard keeps signed-in users off the login page', () => {

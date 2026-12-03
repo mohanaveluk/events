@@ -1,0 +1,136 @@
+<div class="page-head">
+  <div>
+    <h1>Customers</h1>
+    <p>People and businesses you bill. Search by name, email, phone or customer code.</p>
+  </div>
+  <a class="btn-gold" routerLink="/admin/customers/new">
+    <span class="material-icons" aria-hidden="true">person_add</span> New customer
+  </a>
+</div>
+
+<div class="toolbar">
+  <label class="search">
+    <span class="material-icons" aria-hidden="true">search</span>
+    <input
+      type="search"
+      placeholder="Name, email, phone or CUST-…"
+      aria-label="Search customers"
+      [value]="search()"
+      (input)="onSearch($any($event.target).value)"
+    />
+  </label>
+  <select class="filter" aria-label="Customer type" [value]="type()" (change)="onType($any($event.target).value)">
+    <option value="">All types</option>
+    <option value="INDIVIDUAL">Individuals</option>
+    <option value="BUSINESS">Businesses</option>
+  </select>
+  <select class="filter" aria-label="Status" [value]="status()" (change)="onStatus($any($event.target).value)">
+    <option value="active">Active</option>
+    <option value="inactive">Inactive</option>
+    <option value="all">All statuses</option>
+  </select>
+  <span class="toolbar__count">{{ total() }} {{ total() === 1 ? 'customer' : 'customers' }}</span>
+</div>
+
+<div class="table-wrap">
+  @if (result.isLoading()) {
+    <mat-progress-bar class="loading-bar" mode="indeterminate" />
+  }
+
+  <table
+    mat-table
+    class="data-table"
+    [dataSource]="rows()"
+    matSort
+    [matSortActive]="sort().active"
+    [matSortDirection]="sort().direction"
+    (matSortChange)="onSort($event)"
+  >
+    <ng-container matColumnDef="name">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header>Name</th>
+      <td mat-cell *matCellDef="let c">
+        <div class="cell-main">
+          <strong>{{ c.displayName }}</strong>
+          @if (c.customerType === 'BUSINESS') {
+            <small>
+              Business
+              @if (c.firstName || c.lastName) {
+                · {{ c.firstName }} {{ c.lastName }}
+              }
+            </small>
+          }
+        </div>
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="code">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header>Code</th>
+      <td mat-cell *matCellDef="let c"><span class="mono">{{ c.customerCode }}</span></td>
+    </ng-container>
+
+    <ng-container matColumnDef="contact">
+      <th mat-header-cell *matHeaderCellDef>Contact</th>
+      <td mat-cell *matCellDef="let c">
+        <div class="cell-main">
+          <span>{{ c.email ?? '—' }}</span>
+          @if (c.phoneNumber) {
+            <small>{{ c.phoneNumber }}</small>
+          }
+        </div>
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="city">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header>City</th>
+      <td mat-cell *matCellDef="let c">
+        {{ c.city ?? '—' }}@if (c.state) {, {{ c.state }}}
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="status">
+      <th mat-header-cell *matHeaderCellDef>Status</th>
+      <td mat-cell *matCellDef="let c">
+        <span class="status" [class.status--off]="!c.isActive">{{ c.isActive ? 'Active' : 'Inactive' }}</span>
+        @if (c.isTaxExempt) {
+          <span class="chip">Tax exempt</span>
+        }
+      </td>
+    </ng-container>
+
+    <tr mat-header-row *matHeaderRowDef="columns"></tr>
+    <tr
+      mat-row
+      *matRowDef="let row; columns: columns"
+      (click)="open(row)"
+      (keydown.enter)="open(row)"
+      tabindex="0"
+      [attr.aria-label]="'Open ' + row.displayName"
+    ></tr>
+  </table>
+
+  @if (!result.isLoading() && rows().length === 0) {
+    <div class="table-empty">
+      @if (result.error()) {
+        <span class="material-icons" aria-hidden="true">cloud_off</span>
+        <p>Customers could not be loaded.</p>
+        <button type="button" class="btn-ghost" (click)="result.reload()">Try again</button>
+      } @else if (filtered()) {
+        <span class="material-icons" aria-hidden="true">search_off</span>
+        <p>No customers match these filters.</p>
+      } @else {
+        <span class="material-icons" aria-hidden="true">groups</span>
+        <p>No customers yet. Add your first one to start invoicing.</p>
+        <a class="btn-gold" routerLink="/admin/customers/new">New customer</a>
+      }
+    </div>
+  }
+
+  <mat-paginator
+    [length]="total()"
+    [pageIndex]="pageIndex()"
+    [pageSize]="pageSize()"
+    [pageSizeOptions]="[10, 25, 50, 100]"
+    (page)="onPage($event)"
+    aria-label="Customer pages"
+  />
+</div>

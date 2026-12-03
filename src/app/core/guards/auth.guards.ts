@@ -38,12 +38,12 @@ export const roleGuard =
 export const adminGuard: CanActivateFn = roleGuard(RoleCode.ADMIN);
 
 /**
- * /admin landing: admins see the dashboard; other users go to their profile
- * (the invoicing screens become the USER home in a later step).
+ * /admin landing: admins see the dashboard; other users go to Customers
+ * (invoices become the USER home once invoicing is built).
  */
 export const adminHomeGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
-  return auth.isAdmin() ? true : inject(Router).createUrlTree(['/admin/profile']);
+  return auth.isAdmin() ? true : inject(Router).createUrlTree(['/admin/customers']);
 };
 
 /** Keeps signed-in users away from the login/register pages. */

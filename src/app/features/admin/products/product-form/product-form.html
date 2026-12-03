@@ -1,0 +1,188 @@
+<div class="page-head">
+  <div>
+    <a class="back-link" routerLink="/admin/products">
+      <span class="material-icons" aria-hidden="true">arrow_back</span> Products and services
+    </a>
+    <h1>{{ isEdit() ? 'Edit ' + (product()?.productName ?? 'product') : 'New product or service' }}</h1>
+    @if (product(); as p) {
+      <p>
+        <span class="mono">{{ p.productCode }}</span> ·
+        <span class="status" [class.status--off]="!p.isActive">{{ p.isActive ? 'Active' : 'Inactive' }}</span>
+      </p>
+    } @else if (!isEdit()) {
+      <p>Changes to a product never alter invoices already created.</p>
+    }
+  </div>
+</div>
+
+@if (loading()) {
+  <p class="muted">Loading…</p>
+} @else {
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @if (error(); as message) {
+      <div class="alert alert--error" role="alert">
+        <span class="material-icons" aria-hidden="true">error_outline</span>{{ message }}
+      </div>
+    }
+
+    <div class="layout">
+      <div>
+        <section class="card" aria-labelledby="sec-basics">
+          <h2 id="sec-basics">Details</h2>
+          <p class="card__sub">What you'll see when picking items for an invoice.</p>
+          <div class="form-grid">
+            <div class="field span-2">
+              <label for="productName">Name <span class="req">*</span></label>
+              <input id="productName" formControlName="productName" placeholder="e.g. Chiavari chair (gold)" />
+              @if (form.controls.productName.touched && form.controls.productName.hasError('required')) {
+                <small class="err">Name is required.</small>
+              }
+              @if (form.controls.productName.errors?.['server']; as msg) {
+                <small class="err">{{ msg }}</small>
+              }
+            </div>
+
+            <div class="field">
+              <label for="productType">Type <span class="req">*</span></label>
+              <select id="productType" formControlName="productType">
+                @for (t of types; track t.value) {
+                  <option [value]="t.value">{{ t.label }}</option>
+                }
+              </select>
+              <small class="hint">{{ typeHint() }}</small>
+            </div>
+
+            <div class="field">
+              <label for="categoryId">Category <span class="req">*</span></label>
+              <select id="categoryId" formControlName="categoryId">
+                <option value="" disabled>Choose a category</option>
+                @for (c of categories(); track c.id) {
+                  <option [value]="c.id">{{ c.name }}{{ c.isActive ? '' : ' (inactive)' }}</option>
+                }
+              </select>
+              @if (form.controls.categoryId.touched && form.controls.categoryId.hasError('required')) {
+                <small class="err">Choose a category.</small>
+              }
+              @if (form.controls.categoryId.errors?.['server']; as msg) {
+                <small class="err">{{ msg }}</small>
+              }
+            </div>
+
+            <div class="field">
+              <label for="productCode">Code</label>
+              <input id="productCode" class="mono upper" formControlName="productCode" placeholder="Generated if blank" />
+              @if (form.controls.productCode.touched && form.controls.productCode.hasError('pattern')) {
+                <small class="err">2–30 letters, digits, - or _.</small>
+              } @else if (form.controls.productCode.errors?.['server']; as msg) {
+                <small class="err">{{ msg }}</small>
+              } @else {
+                <small class="hint">{{ isEdit() ? 'Unique. Codes of deleted products stay reserved.' : 'Leave blank to get PRD-000001, PRD-000002…' }}</small>
+              }
+            </div>
+
+            <div class="field">
+              <label for="unitOfMeasure">Unit <span class="req">*</span></label>
+              <input id="unitOfMeasure" formControlName="unitOfMeasure" list="unit-options" />
+              <datalist id="unit-options">
+                @for (u of units; track u) {
+                  <option [value]="u"></option>
+                }
+              </datalist>
+              <small class="hint">Each, Hour, Day, Set, Bundle, or your own (e.g. "Linear ft").</small>
+            </div>
+
+            <div class="field span-2">
+              <label for="description">Description</label>
+              <textarea id="description" rows="3" formControlName="description" placeholder="Shown on invoice lines; can be edited per invoice"></textarea>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="sec-pricing">
+          <h2 id="sec-pricing">Pricing and tax</h2>
+          <p class="card__sub">The rate is a default; it can be changed on each invoice line.</p>
+          <div class="form-grid">
+            <div class="field">
+              <label for="defaultRate">Default rate <span class="req">*</span></label>
+              <div class="input-prefix">
+                <span aria-hidden="true">$</span>
+                <input id="defaultRate" formControlName="defaultRate" inputmode="decimal" placeholder="0.00" />
+              </div>
+              @if (form.controls.defaultRate.touched && form.controls.defaultRate.invalid) {
+                <small class="err">{{ form.controls.defaultRate.errors?.['server'] ?? 'Enter an amount like 4.50 (no more than 2 decimals).' }}</small>
+              }
+            </div>
+
+            @if (auth.isAdmin()) {
+              <div class="field">
+                <label for="costPrice">Cost price <span class="chip">Admins only</span></label>
+                <div class="input-prefix">
+                  <span aria-hidden="true">$</span>
+                  <input id="costPrice" formControlName="costPrice" inputmode="decimal" placeholder="Optional" />
+                </div>
+                @if (form.controls.costPrice.touched && form.controls.costPrice.invalid) {
+                  <small class="err">{{ form.controls.costPrice.errors?.['server'] ?? 'Enter an amount like 2.10.' }}</small>
+                } @else {
+                  <small class="hint">Never shown to other users or customers.</small>
+                }
+              </div>
+            }
+
+            <div class="field">
+              <label for="taxCategoryId">Tax category <span class="req">*</span></label>
+              <select id="taxCategoryId" formControlName="taxCategoryId">
+                <option value="" disabled>Choose a tax category</option>
+                @for (t of taxCategories(); track t.id) {
+                  <option [value]="t.id">{{ t.name }}{{ t.isActive ? '' : ' (inactive)' }}</option>
+                }
+              </select>
+              <small class="hint">Decides which tax rates apply. Suggested from the type.</small>
+              @if (form.controls.taxCategoryId.errors?.['server']; as msg) {
+                <small class="err">{{ msg }}</small>
+              }
+            </div>
+
+            <div class="field">
+              <span class="label-spacer" aria-hidden="true">&nbsp;</span>
+              <label class="check">
+                <input type="checkbox" formControlName="isTaxable" />
+                <span>
+                  Taxable
+                  <small>Untick for items that are never taxed.</small>
+                </span>
+              </label>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <aside>
+        <section class="card" aria-labelledby="sec-image">
+          <h2 id="sec-image">Image</h2>
+          <p class="card__sub">Optional. Uploading files arrives with document storage; for now paste an image link.</p>
+          <div class="preview">
+            @if (imageUrl() && !form.controls.imageUrl.invalid) {
+              <img [src]="imageUrl()" alt="Product image preview" />
+            } @else {
+              <span class="material-icons" aria-hidden="true">image</span>
+            }
+          </div>
+          <div class="field">
+            <label for="imageUrl">Image URL</label>
+            <input id="imageUrl" type="url" formControlName="imageUrl" placeholder="https://…" />
+            @if (form.controls.imageUrl.touched && form.controls.imageUrl.invalid) {
+              <small class="err">{{ form.controls.imageUrl.errors?.['server'] ?? 'Enter a link starting with https://' }}</small>
+            }
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <div class="form-actions">
+      <a class="btn-ghost" routerLink="/admin/products">Cancel</a>
+      <button type="submit" class="btn-gold" [disabled]="saving() || (isEdit() && form.pristine)">
+        {{ saving() ? 'Saving…' : isEdit() ? 'Save changes' : 'Add product' }}
+      </button>
+    </div>
+  </form>
+}
