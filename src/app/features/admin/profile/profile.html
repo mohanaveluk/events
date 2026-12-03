@@ -1,0 +1,106 @@
+@if (auth.user(); as user) {
+  <header class="page-head">
+    <div class="avatar" aria-hidden="true">{{ auth.initials() }}</div>
+    <div>
+      <h1>{{ auth.displayName() }}</h1>
+      <p>
+        {{ user.email }} · <span class="role-chip">{{ user.role === 'ADMIN' ? 'Administrator' : 'User' }}</span>
+        @if (user.lastLoginAt) {
+          · Last sign-in {{ user.lastLoginAt | date: 'MMM d, y, h:mm a' }}
+        }
+      </p>
+    </div>
+  </header>
+
+  <div class="cards">
+    <section class="card" aria-labelledby="profile-title">
+      <h2 id="profile-title">Profile</h2>
+      <form class="form" [formGroup]="profileForm" (ngSubmit)="saveProfile()" novalidate>
+        @if (profileError(); as message) {
+          <div class="alert alert--error" role="alert">
+            <span class="material-icons" aria-hidden="true">error_outline</span>{{ message }}
+          </div>
+        }
+        <div class="grid-2">
+          <div class="field">
+            <label for="firstName">First name</label>
+            <input id="firstName" formControlName="firstName" autocomplete="given-name" />
+            @if (profileForm.controls.firstName.touched && profileForm.controls.firstName.invalid) {
+              <small class="err">Required.</small>
+            }
+          </div>
+          <div class="field">
+            <label for="lastName">Last name</label>
+            <input id="lastName" formControlName="lastName" autocomplete="family-name" />
+            @if (profileForm.controls.lastName.touched && profileForm.controls.lastName.invalid) {
+              <small class="err">Required.</small>
+            }
+          </div>
+        </div>
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" [value]="user.email" readonly />
+          <small class="hint">Ask an administrator to change your email address.</small>
+        </div>
+        <div class="field">
+          <label for="mobileNumber">Mobile number</label>
+          <input id="mobileNumber" type="tel" formControlName="mobileNumber" autocomplete="tel" />
+          @if (profileForm.controls.mobileNumber.touched && profileForm.controls.mobileNumber.invalid) {
+            <small class="err">Enter a valid phone number.</small>
+          }
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn-gold" [disabled]="savingProfile() || profileForm.pristine">
+            {{ savingProfile() ? 'Saving…' : 'Save profile' }}
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="password-title">
+      <h2 id="password-title">Change password</h2>
+      <form class="form" [formGroup]="passwordForm" (ngSubmit)="changePassword()" novalidate>
+        @if (passwordError(); as message) {
+          <div class="alert alert--error" role="alert">
+            <span class="material-icons" aria-hidden="true">error_outline</span>{{ message }}
+          </div>
+        }
+        <div class="field">
+          <label for="currentPassword">Current password</label>
+          <input id="currentPassword" type="password" formControlName="currentPassword" autocomplete="current-password" />
+        </div>
+        <div class="field">
+          <label for="newPassword">New password</label>
+          <input id="newPassword" type="password" formControlName="newPassword" autocomplete="new-password" />
+          <small
+            [class]="passwordForm.controls.newPassword.touched && passwordForm.controls.newPassword.invalid ? 'err' : 'hint'"
+          >
+            {{ policy }}
+          </small>
+        </div>
+        <div class="field">
+          <label for="confirm">Confirm new password</label>
+          <input id="confirm" type="password" formControlName="confirm" autocomplete="new-password" />
+          @if (passwordForm.controls.confirm.touched && passwordForm.controls.confirm.hasError('mismatch')) {
+            <small class="err">Passwords don't match.</small>
+          }
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn-gold" [disabled]="savingPassword()">
+            {{ savingPassword() ? 'Updating…' : 'Change password' }}
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card card--danger" aria-labelledby="sessions-title">
+      <h2 id="sessions-title">Sessions</h2>
+      <p>Lost a device or signed in on a shared computer? Sign out everywhere to end every active session.</p>
+      <div class="actions">
+        <button type="button" class="btn-ghost" (click)="signOutEverywhere()" [disabled]="signingOutAll()">
+          <span class="material-icons" aria-hidden="true">logout</span> Sign out everywhere
+        </button>
+      </div>
+    </section>
+  </div>
+}

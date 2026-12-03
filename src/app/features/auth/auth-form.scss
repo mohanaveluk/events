@@ -1,0 +1,157 @@
+// Shared form styles for the sign-in, registration, password and profile screens.
+:host {
+  display: block;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+
+  @media (max-width: 520px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  label {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--brand-ink);
+  }
+
+  input {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1.5px solid #e4ddcd;
+    border-radius: 10px;
+    font-family: var(--font-body);
+    font-size: 0.95rem;
+    background: #fff;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+
+    &:focus {
+      outline: none;
+      border-color: var(--brand-gold);
+      box-shadow: 0 0 0 3px rgba(200, 167, 78, 0.18);
+    }
+
+    &[readonly] {
+      background: var(--brand-secondary);
+      color: var(--brand-muted);
+    }
+
+    &.ng-invalid.ng-touched {
+      border-color: #c0392b;
+    }
+  }
+}
+
+.field__password {
+  position: relative;
+
+  input {
+    padding-right: 46px;
+  }
+
+  button {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: none;
+    background: none;
+    cursor: pointer;
+    color: var(--brand-muted);
+    padding: 6px;
+    display: grid;
+    place-items: center;
+
+    &:hover {
+      color: var(--brand-gold-dark);
+    }
+  }
+}
+
+.hint {
+  color: var(--brand-muted);
+  font-size: 0.78rem;
+}
+
+.err {
+  color: #c0392b;
+  font-size: 0.8rem;
+}
+
+.alert {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+
+  .material-icons {
+    font-size: 20px;
+  }
+
+  &--error {
+    background: #fdecea;
+    color: #8e2a20;
+  }
+
+  &--success {
+    background: #edf7ed;
+    color: #1e5b24;
+  }
+
+  &--info {
+    background: #fbf6e8;
+    color: #6b5420;
+  }
+}
+
+.row-between {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.88rem;
+}
+
+.link {
+  color: var(--brand-gold-dark);
+  font-weight: 500;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.submit {
+  width: 100%;
+  justify-content: center;
+}
+
+.btn-gold[disabled] {
+  opacity: 0.65;
+  cursor: progress;
+}
+
+.footer-note {
+  text-align: center;
+  color: var(--brand-muted);
+  font-size: 0.88rem;
+  margin: 4px 0 0;
+}

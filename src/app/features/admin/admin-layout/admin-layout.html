@@ -1,28 +1,31 @@
 <div class="admin">
   <aside class="admin__sidebar" [class.is-open]="sidebarOpen()">
     <a class="admin__brand" routerLink="/" title="Back to site">
-      <span class="admin__brand-mark">S</span>
+      <span class="admin__brand-mark">P</span>
       <span>
         <strong>Palmo</strong>
-        <small>Admin Panel</small>
+        <small>Business Office</small>
       </span>
     </a>
 
-    <nav class="admin__nav">
-      @for (item of nav; track item.link) {
-        <a
-          [routerLink]="item.link"
-          routerLinkActive="is-active"
-          [routerLinkActiveOptions]="{ exact: item.exact }"
-          (click)="closeSidebar()"
-        >
-          <span class="material-icons">{{ item.icon }}</span>{{ item.label }}
-        </a>
+    <nav class="admin__nav" aria-label="Back office">
+      @for (section of nav(); track section.title) {
+        <span class="admin__nav-heading">{{ section.title }}</span>
+        @for (item of section.items; track item.link) {
+          <a
+            [routerLink]="item.link"
+            routerLinkActive="is-active"
+            [routerLinkActiveOptions]="{ exact: item.exact }"
+            (click)="closeSidebar()"
+          >
+            <span class="material-icons" aria-hidden="true">{{ item.icon }}</span>{{ item.label }}
+          </a>
+        }
       }
     </nav>
 
     <a class="admin__back" routerLink="/">
-      <span class="material-icons">public</span> View Website
+      <span class="material-icons" aria-hidden="true">public</span> View Website
     </a>
   </aside>
 
@@ -31,10 +34,24 @@
       <button type="button" class="admin__burger" (click)="toggleSidebar()" aria-label="Menu">
         <span class="material-icons">menu</span>
       </button>
-      <span class="admin__topbar-title">Content Management</span>
-      <a class="admin__topbar-user" routerLink="/">
-        <span class="material-icons">account_circle</span> Admin
-      </a>
+      <span class="admin__topbar-title">Palmo Events · Business Office</span>
+
+      <button type="button" class="admin__user" [matMenuTriggerFor]="userMenu" aria-label="Account menu">
+        <span class="admin__avatar" aria-hidden="true">{{ auth.initials() }}</span>
+        <span class="admin__user-text">
+          <strong>{{ auth.displayName() }}</strong>
+          <small>{{ roleLabel() }}</small>
+        </span>
+        <span class="material-icons" aria-hidden="true">expand_more</span>
+      </button>
+      <mat-menu #userMenu="matMenu" xPosition="before">
+        <a mat-menu-item routerLink="/admin/profile">
+          <span class="material-icons menu-icon" aria-hidden="true">person</span> My profile
+        </a>
+        <button mat-menu-item type="button" (click)="signOut()" [disabled]="signingOut()">
+          <span class="material-icons menu-icon" aria-hidden="true">logout</span> Sign out
+        </button>
+      </mat-menu>
     </header>
 
     <div class="admin__content">
