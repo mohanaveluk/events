@@ -9,13 +9,16 @@
         @if (inv.status === 'DRAFT') {
           Draft preview with today's company details. The number and final figures are set when it is issued.
         } @else {
-          Exactly as issued. Use Print to save a PDF from your browser.
+          Exactly as issued. Download PDF gives the same document the customer receives by email.
         }
       </p>
     </div>
     <div class="page-head__actions">
-      <button type="button" class="btn-gold" (click)="print()">
-        <span class="material-icons" aria-hidden="true">print</span> Print / save PDF
+      <button type="button" class="btn-ghost" (click)="print()">
+        <span class="material-icons" aria-hidden="true">print</span> Print
+      </button>
+      <button type="button" class="btn-gold" [disabled]="downloading()" (click)="downloadPdf(inv.id, inv.invoiceNumber)">
+        <span class="material-icons" aria-hidden="true">picture_as_pdf</span> {{ downloading() ? 'Preparing…' : 'Download PDF' }}
       </button>
     </div>
   </div>

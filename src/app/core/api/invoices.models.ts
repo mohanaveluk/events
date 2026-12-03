@@ -9,6 +9,7 @@ export type DiscountType = 'NONE' | 'PERCENT' | 'AMOUNT';
 export type DisplayStatus =
   | 'DRAFT'
   | 'ISSUED'
+  | 'SENT'
   | 'OVERDUE'
   | 'PARTIALLY_PAID'
   | 'PAID'
@@ -20,6 +21,7 @@ export type DisplayStatus =
 export const DISPLAY_STATUS: Record<DisplayStatus, { label: string; tone: 'muted' | 'info' | 'warn' | 'ok' | 'bad' }> = {
   DRAFT: { label: 'Draft', tone: 'muted' },
   ISSUED: { label: 'Issued', tone: 'info' },
+  SENT: { label: 'Sent', tone: 'info' },
   OVERDUE: { label: 'Overdue', tone: 'bad' },
   PARTIALLY_PAID: { label: 'Partially paid', tone: 'warn' },
   PAID: { label: 'Paid', tone: 'ok' },
@@ -49,6 +51,9 @@ export interface InvoiceSummary {
   creditTotal: string;
   amountPaid: string;
   balanceDue: string;
+  /** First and latest time the invoice was emailed to the customer. */
+  sentAt: string | null;
+  lastSentAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -332,3 +337,70 @@ export interface CreditNote {
   taxTotal: string;
   total: string;
 }
+
+// --- Documents and email (step 9) ----------------------------------------------------------------
+
+export type EmailStatus = 'SENT' | 'FAILED' | 'SKIPPED';
+
+export const EMAIL_TEMPLATE_LABEL: Partial<Record<string, string>> = {
+  INVOICE_ISSUED: 'Invoice',
+  INVOICE_SENT: 'Invoice (copy)',
+  PAYMENT_REMINDER: 'Payment reminder',
+  OVERDUE_INVOICE: 'Overdue notice',
+  INVOICE_CANCELLED: 'Cancellation notice',
+  CREDIT_NOTE_ISSUED: 'Credit note',
+  PAYMENT_RECEIVED: 'Payment received',
+  PARTIAL_PAYMENT_RECEIVED: 'Partial payment received',
+  TRANSACTION_COMPLETED: 'Paid in full',
+  REFUND_PROCESSED: 'Refund processed',
+};
+
+export const EMAIL_STATUS: Record<EmailStatus, { label: string; tone: 'ok' | 'bad' | 'muted' }> = {
+  SENT: { label: 'Sent', tone: 'ok' },
+  FAILED: { label: 'Failed', tone: 'bad' },
+  SKIPPED: { label: 'Not sent (email off)', tone: 'muted' },
+};
+
+export interface EmailLog {
+  id: string;
+  template: string;
+  to: string[];
+  cc: string[];
+  subject: string;
+  relatedType: 'INVOICE' | 'CREDIT_NOTE';
+  relatedId: string;
+  documentId: string | null;
+  status: EmailStatus;
+  attempt: number;
+  error: string | null;
+  sentAt: string | null;
+  createdAt: string;
+  createdBy: string | null;
+}
+
+export interface SendEmailInput {
+  to?: string[];
+  cc?: string[];
+  message?: string | null;
+  kind?: 'INVOICE' | 'REMINDER';
+}
+
+export type DocumentType = 'INVOICE_PDF' | 'CREDIT_NOTE_PDF' | 'RECEIPT_PDF' | 'ATTACHMENT';
+
+export interface StoredDocument {
+  id: string;
+  ownerType: 'INVOICE' | 'CREDIT_NOTE' | 'CUSTOMER';
+  ownerId: string;
+  docType: DocumentType;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  isFinancial: boolean;
+  description: string | null;
+  createdAt: string;
+  createdBy: string | null;
+}
+
+/** File types the API accepts as attachments (10 MB at most). */
+export const ATTACHMENT_ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp,.docx,.xlsx,.csv,.txt';
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;

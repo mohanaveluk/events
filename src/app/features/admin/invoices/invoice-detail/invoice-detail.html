@@ -35,6 +35,14 @@
       <a class="btn-ghost" [routerLink]="['/admin/invoices', inv.id, 'preview']">
         <span class="material-icons" aria-hidden="true">visibility</span> Preview
       </a>
+      <button type="button" class="btn-ghost" [disabled]="busy()" (click)="pdf(inv)">
+        <span class="material-icons" aria-hidden="true">picture_as_pdf</span> PDF
+      </button>
+      @if (isIssued() || inv.status === 'CANCELLED') {
+        <button type="button" [class]="isIssued() && !inv.sentAt ? 'btn-gold' : 'btn-ghost'" [disabled]="busy()" (click)="email(inv)">
+          <span class="material-icons" aria-hidden="true">mail</span> Email
+        </button>
+      }
       @if (isDraft()) {
         <a class="btn-ghost" [routerLink]="['/admin/invoices', inv.id, 'edit']">
           <span class="material-icons" aria-hidden="true">edit</span> Edit
@@ -52,6 +60,14 @@
         <span class="material-icons" aria-hidden="true">more_vert</span>
       </button>
       <mat-menu #more="matMenu" xPosition="before">
+        <button mat-menu-item type="button" [disabled]="busy()" (click)="pdf(inv, true)">
+          <span class="material-icons menu-icon" aria-hidden="true">print</span> Open PDF to print
+        </button>
+        @if (isIssued()) {
+          <button mat-menu-item type="button" (click)="email(inv, true)">
+            <span class="material-icons menu-icon" aria-hidden="true">notifications_active</span> Send payment reminder
+          </button>
+        }
         <button mat-menu-item type="button" [disabled]="busy()" (click)="duplicate(inv)">
           <span class="material-icons menu-icon" aria-hidden="true">content_copy</span> Duplicate as new draft
         </button>
@@ -232,6 +248,9 @@
                 <th>Date</th>
                 <th>Reason</th>
                 <th class="num">Total</th>
+                @if (auth.isAdmin()) {
+                  <th class="num" aria-label="Actions"></th>
+                }
               </tr>
             </thead>
             <tbody>
@@ -241,12 +260,88 @@
                   <td>{{ n.issueDate | dayjsDate: 'MMM D, YYYY' }}</td>
                   <td>{{ n.reason }}</td>
                   <td class="num amount">−{{ n.total | money: inv.currency }}</td>
+                  @if (auth.isAdmin()) {
+                    <td class="num nowrap">
+                      <button type="button" class="row-btn" (click)="creditNotePdf(n)" [attr.aria-label]="'Download PDF of ' + n.creditNoteNumber" title="Download PDF">
+                        <span class="material-icons" aria-hidden="true">picture_as_pdf</span>
+                      </button>
+                      <button type="button" class="row-btn" (click)="emailCreditNote(inv, n)" [attr.aria-label]="'Email ' + n.creditNoteNumber" title="Email to the customer">
+                        <span class="material-icons" aria-hidden="true">mail</span>
+                      </button>
+                    </td>
+                  }
                 </tr>
               }
             </tbody>
           </table>
         </section>
       }
+
+      @if (!isDraft()) {
+        <section class="card" aria-labelledby="sec-emails">
+          <h2 id="sec-emails">Emails</h2>
+          @if (emails.value(); as list) {
+            @if (list.length) {
+              <ul class="log">
+                @for (e of list; track e.id) {
+                  <li>
+                    <span [class]="'badge badge--' + emailStatus[e.status].tone">{{ emailStatus[e.status].label }}</span>
+                    <span class="log__main">
+                      <strong>{{ templateLabel[e.template] ?? e.template }}</strong>
+                      <span class="muted"> to {{ e.to.join(', ') }}{{ e.cc.length ? ' (cc ' + e.cc.join(', ') + ')' : '' }}</span>
+                      @if (e.error && e.status === 'FAILED') {
+                        <small class="log__error">{{ e.error }}</small>
+                      }
+                    </span>
+                    <span class="log__when">{{ e.createdAt | date: 'MMM d, y, h:mm a' }}</span>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="muted small">
+                Not emailed yet.
+                @if (isIssued()) {
+                  <button type="button" class="btn-link" (click)="email(inv)">Email it to the customer</button>
+                }
+              </p>
+            }
+          } @else if (emails.isLoading()) {
+            <p class="muted small">Loading…</p>
+          }
+        </section>
+      }
+
+      <section class="card" aria-labelledby="sec-files">
+        <div class="history-head">
+          <h2 id="sec-files">Attachments</h2>
+          <label class="btn-link upload" [class.is-busy]="uploading()">
+            <span class="material-icons" aria-hidden="true">attach_file</span>
+            {{ uploading() ? 'Uploading…' : 'Attach a file' }}
+            <input #fileInput type="file" [accept]="accept" [disabled]="uploading()" (change)="upload(fileInput)" />
+          </label>
+        </div>
+        @if (attachments().length) {
+          <ul class="files">
+            @for (d of attachments(); track d.id) {
+              <li>
+                <span class="material-icons" aria-hidden="true">{{ d.mimeType === 'application/pdf' ? 'picture_as_pdf' : d.mimeType.startsWith('image/') ? 'image' : 'description' }}</span>
+                <button type="button" class="btn-link files__name" (click)="download(d)">{{ d.fileName }}</button>
+                <small class="muted">{{ formatBytes(d.sizeBytes) }} · {{ d.createdAt | date: 'MMM d, y' }}</small>
+                @if (auth.isAdmin()) {
+                  <button type="button" class="row-btn" (click)="removeAttachment(d)" [attr.aria-label]="'Delete ' + d.fileName" title="Delete">
+                    <span class="material-icons" aria-hidden="true">delete_outline</span>
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="muted small">No files yet. Attach floor plans, signed contracts or photos (PDF, image, Word, Excel; up to 10 MB).</p>
+        }
+        @if (pdfVersions() > 1) {
+          <p class="muted small">{{ pdfVersions() }} versions of the invoice PDF are kept on record, one for each change to its figures.</p>
+        }
+      </section>
 
       <section class="card" aria-labelledby="sec-history">
         <div class="history-head">
@@ -383,6 +478,12 @@
             <div><dt>Reference</dt><dd>{{ inv.referenceNumber }}</dd></div>
           }
           <div><dt>Payment terms</dt><dd>{{ inv.paymentTermsDays === 0 ? 'Due on receipt' : 'Net ' + inv.paymentTermsDays }}</dd></div>
+          @if (inv.sentAt) {
+            <div>
+              <dt>Emailed</dt>
+              <dd>{{ inv.sentAt | date: 'MMM d, y' }}{{ inv.lastSentAt && inv.lastSentAt !== inv.sentAt ? ' · last ' + (inv.lastSentAt | date: 'MMM d, y') : '' }}</dd>
+            </div>
+          }
           @if (inv.issuedAt) {
             <div><dt>Issued at</dt><dd>{{ inv.issuedAt | date: 'MMM d, y, h:mm a' }}</dd></div>
           }

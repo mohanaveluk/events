@@ -14,6 +14,9 @@ import {
 } from './invoice-editor/invoice-form.model';
 import { trimZeros } from '../../../shared/pipes/trim-zeros.pipe';
 import { invoiceQueryOf } from './invoice-list/invoice-list';
+import { invalidEmails, sendEmailInput, splitEmails } from './invoice-detail/send-email-dialog';
+import { fileNameOf, formatBytes } from '../../../core/api/download';
+import { DISPLAY_STATUS } from '../../../core/api/invoices.models';
 
 const product: Product = {
   id: 'p1',
@@ -205,5 +208,39 @@ describe('rate display', () => {
     expect(trimZeros('7.0000')).toBe('7');
     expect(trimZeros('1.2500')).toBe('1.25');
     expect(trimZeros('10')).toBe('10');
+  });
+});
+
+describe('email dialog helpers', () => {
+  it('splits and checks addresses', () => {
+    expect(splitEmails(' a@x.com, b@y.com; c@z.com ')).toEqual(['a@x.com', 'b@y.com', 'c@z.com']);
+    expect(invalidEmails(['a@x.com', 'nope'])).toEqual(['nope']);
+  });
+
+  it('builds the request, or refuses it', () => {
+    expect(sendEmailInput('a@x.com', '', '  ', 'INVOICE')).toEqual({ to: ['a@x.com'], cc: undefined, message: null, kind: 'INVOICE' });
+    expect(sendEmailInput('a@x.com', 'b@y.com', ' Hi ', null)).toEqual({ to: ['a@x.com'], cc: ['b@y.com'], message: 'Hi' });
+    expect(sendEmailInput('', '', '', 'INVOICE')).toBeNull();
+    expect(sendEmailInput('a@x.com', 'bad', '', 'INVOICE')).toBeNull();
+    expect(sendEmailInput('a@x.co,b@x.co,c@x.co,d@x.co,e@x.co,f@x.co', '', '', 'INVOICE')).toBeNull();
+  });
+});
+
+describe('downloads', () => {
+  it('reads the file name from Content-Disposition', () => {
+    expect(fileNameOf(`attachment; filename="PALMO-2026-000001.pdf"; filename*=UTF-8''PALMO-2026-000001.pdf`, 'x.pdf')).toBe('PALMO-2026-000001.pdf');
+    expect(fileNameOf(`attachment; filename="Caf_.pdf"; filename*=UTF-8''Caf%C3%A9.pdf`, 'x.pdf')).toBe('Café.pdf');
+    expect(fileNameOf('attachment; filename="plain.pdf"', 'x.pdf')).toBe('plain.pdf');
+    expect(fileNameOf(null, 'x.pdf')).toBe('x.pdf');
+  });
+
+  it('formats sizes', () => {
+    expect(formatBytes(512)).toBe('512 B');
+    expect(formatBytes(1536)).toBe('1.5 KB');
+    expect(formatBytes(3 * 1024 * 1024)).toBe('3.0 MB');
+  });
+
+  it('has a badge for every display status, including Sent', () => {
+    expect(DISPLAY_STATUS.SENT).toEqual({ label: 'Sent', tone: 'info' });
   });
 });

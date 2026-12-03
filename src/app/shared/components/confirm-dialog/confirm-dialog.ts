@@ -13,6 +13,15 @@ export interface ConfirmOptions {
   /** Shows a required text box (e.g. a cancellation reason); the dialog then returns its text. */
   reasonLabel?: string;
   reasonPlaceholder?: string;
+  /** An optional tick box under the reason (e.g. "Email the customer"); see askReasonWithCheck. */
+  checkLabel?: string;
+  checkHint?: string;
+  checked?: boolean;
+}
+
+export interface ReasonAndCheck {
+  reason: string;
+  checked: boolean;
 }
 
 @Component({
@@ -39,13 +48,24 @@ export interface ConfirmOptions {
           ></textarea>
         </label>
       }
+      @if (data.checkLabel) {
+        <label class="confirm__check">
+          <input type="checkbox" [checked]="checked()" (change)="checked.set($any($event.target).checked)" />
+          <span>
+            {{ data.checkLabel }}
+            @if (data.checkHint) {
+              <small>{{ data.checkHint }}</small>
+            }
+          </span>
+        </label>
+      }
       <div class="confirm__actions">
         <button type="button" class="btn-ghost" (click)="ref.close(false)">{{ data.cancelText ?? 'Cancel' }}</button>
         <button
           type="button"
           [class]="data.danger ? 'btn-danger' : 'btn-gold'"
           [disabled]="!!data.reasonLabel && !reason().trim()"
-          (click)="ref.close(data.reasonLabel ? reason().trim() : true)"
+          (click)="ref.close(data.reasonLabel ? { reason: reason().trim(), checked: checked() } : true)"
         >
           {{ data.confirmText ?? 'Confirm' }}
         </button>
@@ -72,12 +92,16 @@ export interface ConfirmOptions {
       font-family: var(--font-body); font-size: 0.94rem; font-weight: 400;
     }
     .confirm__reason textarea:focus { outline: none; border-color: var(--brand-gold); }
+    .confirm__check { display: flex; gap: 10px; align-items: flex-start; text-align: left; margin: -6px 0 20px; font-size: 0.9rem; cursor: pointer; }
+    .confirm__check input { margin-top: 3px; accent-color: var(--brand-gold); width: 16px; height: 16px; }
+    .confirm__check small { display: block; color: var(--brand-muted); font-size: 0.8rem; }
   `,
 })
 export class ConfirmDialogComponent {
   protected readonly data = inject<ConfirmOptions>(MAT_DIALOG_DATA);
-  protected readonly ref = inject(MatDialogRef<ConfirmDialogComponent, boolean | string>);
+  protected readonly ref = inject(MatDialogRef<ConfirmDialogComponent, boolean | ReasonAndCheck>);
   protected readonly reason = signal('');
+  protected readonly checked = signal(this.data.checked ?? false);
 }
 
 /** `confirm.ask({...}).subscribe(ok => ...)`: a styled replacement for window.confirm. */
@@ -87,7 +111,7 @@ export class ConfirmService {
 
   ask(options: ConfirmOptions): Observable<boolean> {
     return this.dialog
-      .open<ConfirmDialogComponent, ConfirmOptions, boolean | string>(ConfirmDialogComponent, {
+      .open<ConfirmDialogComponent, ConfirmOptions, boolean | ReasonAndCheck>(ConfirmDialogComponent, {
         data: options,
         autoFocus: 'dialog',
         restoreFocus: true,
@@ -99,8 +123,13 @@ export class ConfirmService {
 
   /** Like ask(), with a required reason box: emits the trimmed reason, or null when cancelled. */
   askReason(options: ConfirmOptions & { reasonLabel: string }): Observable<string | null> {
+    return this.askReasonWithCheck(options).pipe(map((r) => r?.reason ?? null));
+  }
+
+  /** askReason() plus the tick box given by checkLabel: emits both, or null when cancelled. */
+  askReasonWithCheck(options: ConfirmOptions & { reasonLabel: string }): Observable<ReasonAndCheck | null> {
     return this.dialog
-      .open<ConfirmDialogComponent, ConfirmOptions, boolean | string>(ConfirmDialogComponent, {
+      .open<ConfirmDialogComponent, ConfirmOptions, boolean | ReasonAndCheck>(ConfirmDialogComponent, {
         data: options,
         autoFocus: 'first-tabbable',
         restoreFocus: true,
@@ -108,6 +137,6 @@ export class ConfirmService {
         width: '460px',
       })
       .afterClosed()
-      .pipe(map((r) => (typeof r === 'string' && r ? r : null)));
+      .pipe(map((r) => (typeof r === 'object' && r?.reason ? r : null)));
   }
 }

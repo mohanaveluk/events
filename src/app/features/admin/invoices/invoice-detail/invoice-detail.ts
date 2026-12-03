@@ -9,13 +9,26 @@ import { EMPTY, filter, Observable, switchMap } from 'rxjs';
 
 import { describeHttpError } from '../../../../core/api/api.models';
 import { InvoicesApi } from '../../../../core/api/invoices.api';
-import { CreditNote, DISPLAY_STATUS, InvoiceDetail, InvoiceHistoryAction } from '../../../../core/api/invoices.models';
+import { describeBlobError, formatBytes, openFile, saveFile } from '../../../../core/api/download';
+import {
+  ATTACHMENT_ACCEPT,
+  CreditNote,
+  CreditNoteSummary,
+  DISPLAY_STATUS,
+  EMAIL_STATUS,
+  EMAIL_TEMPLATE_LABEL,
+  InvoiceDetail,
+  InvoiceHistoryAction,
+  MAX_ATTACHMENT_BYTES,
+  StoredDocument,
+} from '../../../../core/api/invoices.models';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ConfirmService } from '../../../../shared/components/confirm-dialog/confirm-dialog';
 import { DayjsDatePipe } from '../../../../shared/pipes/dayjs-date.pipe';
 import { MoneyPipe } from '../../../../shared/pipes/money.pipe';
 import { TrimZerosPipe } from '../../../../shared/pipes/trim-zeros.pipe';
 import { CreditNoteDialogComponent } from './credit-note-dialog';
+import { SendEmailData, SendEmailDialogComponent, SendEmailResult } from './send-email-dialog';
 
 export const HISTORY_LABEL: Record<InvoiceHistoryAction, string> = {
   ISSUED: 'Issued',
@@ -50,6 +63,10 @@ export class InvoiceDetailComponent {
 
   protected readonly badge = DISPLAY_STATUS;
   protected readonly historyLabel = HISTORY_LABEL;
+  protected readonly emailStatus = EMAIL_STATUS;
+  protected readonly templateLabel = EMAIL_TEMPLATE_LABEL;
+  protected readonly accept = ATTACHMENT_ACCEPT;
+  protected readonly formatBytes = formatBytes;
 
   protected readonly invoice = rxResource({
     params: () => this.id(),
@@ -62,6 +79,21 @@ export class InvoiceDetailComponent {
     params: () => (this.showHistory() ? this.id() : undefined),
     stream: ({ params }) => this.api.history(params),
   });
+
+  /** Emails about this invoice and its credit notes (not for drafts, which cannot be sent). */
+  protected readonly emails = rxResource({
+    params: () => (this.invoice.value() && !this.isDraft() ? this.id() : undefined),
+    stream: ({ params }) => this.api.emails(params),
+  });
+
+  /** Uploaded attachments (generated PDFs are listed separately by the API, not here). */
+  protected readonly documents = rxResource({
+    params: () => this.id(),
+    stream: ({ params }) => this.api.documents(params),
+  });
+  protected readonly attachments = computed(() => (this.documents.value() ?? []).filter((d) => d.docType === 'ATTACHMENT'));
+  protected readonly pdfVersions = computed(() => (this.documents.value() ?? []).filter((d) => d.docType === 'INVOICE_PDF').length);
+  protected readonly uploading = signal(false);
 
   /** Revisions and audit entries merged into one timeline, oldest first. */
   protected readonly timeline = computed(() => {
@@ -155,7 +187,7 @@ export class InvoiceDetailComponent {
 
   cancel(inv: InvoiceDetail): void {
     this.confirm
-      .askReason({
+      .askReasonWithCheck({
         title: `Cancel ${inv.invoiceNumber}?`,
         message: 'The invoice stays on record, marked cancelled, and no longer counts as owed. Its number is not reused.',
         confirmText: 'Cancel invoice',
@@ -163,12 +195,19 @@ export class InvoiceDetailComponent {
         danger: true,
         reasonLabel: 'Reason',
         reasonPlaceholder: 'e.g. Event called off by the customer',
+        ...(inv.billToEmail
+          ? { checkLabel: 'Email the customer', checkHint: `A cancellation notice goes to ${inv.billToEmail}.`, checked: true }
+          : {}),
       })
-      .pipe(switchMap((reason) => (reason ? this.api.cancel(inv.id, reason) : EMPTY)))
-      .subscribe((cancelled) => {
-        this.toastr.success(`Invoice ${cancelled.invoiceNumber} cancelled.`);
-        this.invoice.set(cancelled);
+      .pipe(switchMap((r) => (r ? this.api.cancel(inv.id, r.reason, r.checked) : EMPTY)))
+      .subscribe((res) => {
+        // The message says whether the customer was emailed (a mail problem never undoes the cancel).
+        if (/failed|turned off/i.test(res.message)) this.toastr.warning(res.message);
+        else this.toastr.success(res.message);
+        this.invoice.set(res.data);
         this.history.reload();
+        this.emails.reload();
+        this.documents.reload();
       });
   }
 
@@ -206,6 +245,113 @@ export class InvoiceDetailComponent {
         this.toastr.success(`Credit note ${note.creditNoteNumber} issued for ${new MoneyPipe().transform(note.total, note.currency)}.`);
         this.invoice.reload();
         this.history.reload();
+      });
+  }
+
+  // --- PDF, email and attachments ----------------------------------------------------------------
+
+  /** Downloads the PDF; `open` shows it in a new tab instead (for printing). */
+  pdf(inv: InvoiceDetail, open = false): void {
+    this.busy.set(true);
+    this.api.pdf(inv.id).subscribe({
+      next: (res) => {
+        this.busy.set(false);
+        const name = `${inv.invoiceNumber ?? 'draft-invoice'}.pdf`;
+        if (open) openFile(res, name);
+        else saveFile(res, name);
+        if (!this.isDraft()) this.documents.reload();
+      },
+      error: async (err) => {
+        this.busy.set(false);
+        this.toastr.error(await describeBlobError(err));
+      },
+    });
+  }
+
+  email(inv: InvoiceDetail, reminder = false): void {
+    this.openEmailDialog({
+      target: 'INVOICE',
+      id: inv.id,
+      number: inv.invoiceNumber ?? '',
+      defaultTo: inv.billToEmail,
+      allowReminder: inv.status === 'ISSUED',
+      reminder: reminder || inv.isOverdue,
+      cancelled: inv.status === 'CANCELLED',
+    });
+  }
+
+  emailCreditNote(inv: InvoiceDetail, note: CreditNoteSummary): void {
+    this.openEmailDialog({
+      target: 'CREDIT_NOTE',
+      id: note.id,
+      number: note.creditNoteNumber,
+      defaultTo: inv.billToEmail,
+      allowReminder: false,
+    });
+  }
+
+  private openEmailDialog(data: SendEmailData): void {
+    this.dialog
+      .open<SendEmailDialogComponent, SendEmailData, SendEmailResult>(SendEmailDialogComponent, { data, autoFocus: 'first-tabbable' })
+      .afterClosed()
+      .subscribe((r) => {
+        if (r?.sent) {
+          this.toastr.success(`Emailed to ${r.sent.to.join(', ')}.`);
+          this.invoice.reload();
+        }
+        if (r?.attempted) {
+          this.emails.reload();
+          this.documents.reload();
+        }
+      });
+  }
+
+  creditNotePdf(note: CreditNoteSummary): void {
+    this.api.creditNotePdf(note.id).subscribe({
+      next: (res) => saveFile(res, `${note.creditNoteNumber}.pdf`),
+      error: async (err) => this.toastr.error(await describeBlobError(err)),
+    });
+  }
+
+  upload(input: HTMLInputElement): void {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      this.toastr.error('Files can be at most 10 MB.');
+      return;
+    }
+    this.uploading.set(true);
+    this.api.upload(this.id(), file, null).subscribe({
+      next: (d) => {
+        this.uploading.set(false);
+        this.toastr.success(`${d.fileName} attached.`);
+        this.documents.reload();
+      },
+      error: (err) => {
+        this.uploading.set(false);
+        this.toastr.error(describeHttpError(err).message);
+      },
+    });
+  }
+
+  download(d: StoredDocument): void {
+    this.api.download(d.id).subscribe({
+      next: (res) => saveFile(res, d.fileName),
+      error: async (err) => this.toastr.error(await describeBlobError(err)),
+    });
+  }
+
+  removeAttachment(d: StoredDocument): void {
+    this.confirm
+      .ask({ title: `Delete ${d.fileName}?`, message: 'The attachment is removed from this invoice.', confirmText: 'Delete', danger: true })
+      .pipe(
+        filter(Boolean),
+        switchMap(() => this.api.removeDocument(d.id)),
+      )
+      .subscribe(() => {
+        this.toastr.success('Attachment deleted.');
+        this.documents.reload();
       });
   }
 }

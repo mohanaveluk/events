@@ -1,5 +1,8 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ToastrService } from 'ngx-toastr';
+
+import { describeBlobError, saveFile } from '../../../../core/api/download';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
@@ -25,6 +28,8 @@ import { TrimZerosPipe } from '../../../../shared/pipes/trim-zeros.pipe';
 export class InvoicePreviewComponent {
   private readonly api = inject(InvoicesApi);
   private readonly settingsApi = inject(CompanySettingsApi);
+  private readonly toastr = inject(ToastrService);
+  protected readonly downloading = signal(false);
 
   readonly id = input.required<string>();
 
@@ -76,5 +81,20 @@ export class InvoicePreviewComponent {
 
   print(): void {
     window.print();
+  }
+
+  /** The same PDF the customer receives by email (drawn by the API). */
+  downloadPdf(id: string, number: string | null): void {
+    this.downloading.set(true);
+    this.api.pdf(id).subscribe({
+      next: (res) => {
+        this.downloading.set(false);
+        saveFile(res, `${number ?? 'draft-invoice'}.pdf`);
+      },
+      error: async (err) => {
+        this.downloading.set(false);
+        this.toastr.error(await describeBlobError(err));
+      },
+    });
   }
 }

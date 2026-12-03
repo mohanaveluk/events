@@ -131,6 +131,19 @@ Cloud Run's filesystem is ephemeral, so **Winston daily-rotate files are lost on
 
 ### D12. PDF generation: `pdfkit`
 It's pure JS with no headless Chrome, so the Cloud Run image stays small and cold starts stay fast. It handles repeated table headers, page breaks and long descriptions with explicit layout code. Puppeteer with HTML templates is the alternative if you want to design the invoice in HTML/CSS, at the cost of roughly 300 MB extra image size. I recommend pdfkit and will match the layout of your existing `palmo/invoice/invoice21.pdf` unless you say otherwise.
+- *As built in step 9:*
+  - **Layout:** the invoice21.pdf layout on Letter paper: logo and name top left, a large INVOICE with number, dates and Job top right, then company address beside Bill to. The table has a black header that repeats on every page, rows never split across pages, and the totals box sits on the right. Every page carries the document number and "Page x of y". Drafts, cancelled and void invoices get a diagonal watermark.
+  - **Version pin:** pdfkit is pinned to 0.17.x. 0.21 depends on an ESM-only `fontkit` that Jest cannot load. The built-in fonts only cover Windows-1252, so other characters print as `?`. Embedding a Unicode font is the fix if customer names need it.
+  - **Downloads:** they stream through the authenticated API (`GET /invoices/:id/pdf`, `/credit-notes/:id/pdf`, `/documents/:id/download`) instead of signed-URL redirects. The bucket never needs public or signed access, and every download passes the role guards.
+  - **Storage:** without `GOOGLE_CLOUD_STORAGE_BUCKET`, files go to a local folder (refused in production).
+  - **When a PDF is stored:** an issued, cancelled or void invoice's PDF is stored the first time it is needed and reused while its printed figures are unchanged (status, totals, credits, payments). A change stores a new file next to the old one, so every version ever sent stays on record. Drafts are drawn on request and never stored.
+  - **Integrity:** each file's SHA-256 is checked on every read. Generated PDFs can't be deleted; attachments are soft-deleted (ADMIN).
+  - **Logo:** fetched from the settings' logo URL. It must be public https, PNG or JPEG, at most 2 MB, within a 3 s timeout. Otherwise the PDF is drawn without it.
+  - **Attachments:** invoices and customers take PDF, PNG, JPEG, WebP, DOCX, XLSX, CSV and TXT files up to 10 MB. The file's first bytes are checked against its claimed type.
+  - **Email:** `POST /invoices/:id/send` (USER and ADMIN) emails the PDF. The first send uses the "issued" template and later ones the "sent" template. `kind: REMINDER` sends a payment reminder, or an overdue notice once past due. A cancelled invoice can only have its cancellation notice resent.
+  - **Email log:** every attempt is written to `email_logs` and the audit log: sent, failed (502), or skipped because `MAIL_ENABLED=false` (409). Successful sends set `sent_at`/`last_sent_at` without touching the version column, and the display status becomes **Sent**.
+  - **Cancel notice:** cancel takes `notifyCustomer`. The email goes out after the cancellation commits, so a mail problem never undoes it.
+  - **Templates:** the 9 billing templates plus a credit-note one live in `billing.templates.ts`. The payment, partial-payment, paid-in-full and refund templates are wired up in step 10, together with receipt PDFs.
 
 ### D13. Timezones
 Everything is stored in UTC (TypeORM `timezone: 'Z'`). Business dates (invoice, due, event, delivery, pickup) are stored as MySQL `DATE`, not timestamps, so they never shift. The business timezone (default `America/Chicago`) is configurable. The backend uses `moment-timezone` (your convention). The frontend keeps `dayjs` and adds its `utc`/`timezone` plugins rather than adding a second date library.
@@ -373,7 +386,7 @@ Each step ends with: build passes, tests pass, migrations run against a clean My
 | 6 | **Money and tax core:** decimal helpers, `TaxCalculatorService`, `InvoiceCalculatorService`, with exhaustive unit tests *before* any invoice UI. Also the tax jurisdictions and dated rates (tables, ADMIN API, `TaxRateResolver`), so step 7 can price real invoices | api |
 | 7 | Invoices: drafts, `/calculate`, issue (numbering), cancel, revise, credit notes, history | api |
 | 8 | Invoice editor UI (FormArray grid, pickers, quick-add, live totals), list, detail, preview | web |
-| 9 | GCS storage, documents, PDF (invoice, receipt, credit note), Nodemailer + email log + 9 templates | api |
+| 9 | ✅ GCS storage, documents, PDF (invoice, credit note; receipts move to step 10), Nodemailer + email log + 9 templates, plus web actions | both |
 | 10 | Payments + adjustments + receipts; business transactions + closure/reopen rules (API + UI) | both |
 | 11 | Tax jurisdictions and rates UI (the API exists from step 6); tax reports (accrual vs cash) | both |
 | 12 | Reports + CSV/XLSX export; finance dashboard + charts | both |
