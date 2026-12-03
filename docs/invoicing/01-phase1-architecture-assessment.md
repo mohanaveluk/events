@@ -89,6 +89,11 @@ Drafts have no number. When an invoice is issued, the number comes from a `numbe
 - **Credit note** (`credit_notes` + `credit_note_items`) for partial corrections: price reductions, returned items, goodwill. It reduces the balance due and is reported as negative sales and tax.
 - **Revision** for wholesale changes: the original becomes `VOID` (it keeps its number and PDF), and a new invoice is created with `revises_invoice_id` and `revision_no+1`. Payments already received move to the new revision through recorded adjustments.
 - Every issue, cancel and revise action writes a full JSON snapshot to `invoice_revisions` and an `audit_logs` row.
+- *As built in step 7:*
+  - A revision is numbered from its original: `PALMO-2026-000042-R2`. The original stays ISSUED while the revision is a draft and becomes VOID only when the revision is issued. Deleting the revision draft abandons it, and only one revision draft can be open at a time.
+  - Issuing re-prices the stored lines with the tax rates in effect on the issue date, then freezes the customer and company details.
+  - A credit note can't exceed the current balance due; once payments exist, use a refund (step 10). An invoice with credit notes can't be cancelled or revised: credit the remainder instead.
+  - Credit notes are numbered `CN-2026-000001`, per issue year.
 
 ### D5. Charges are line items, not special fields
 Delivery, setup, pickup, decoration labor and cleaning are products with `product_type = CHARGE` and their own tax category. This handles the fact that in many jurisdictions delivery and labor are taxed differently from rentals. The totals panel still shows "Additional charges" as its own sub-total.
