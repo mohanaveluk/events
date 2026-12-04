@@ -169,6 +169,20 @@ Everything is stored in UTC (TypeORM `timezone: 'Z'`). Business dates (invoice, 
 ### D14. Charts and exports
 - Charts: `chart.js` + `ng2-charts`. I'll confirm Angular 21 peer compatibility when installing. If it isn't compatible, I'll use plain `chart.js` with a thin wrapper component.
 - Exports: `exceljs` on the backend for `.xlsx`, and streamed CSV. Exports are generated server-side so permissions and totals match the on-screen report.
+- *As built in step 11 (tax reports):*
+  - **Accrual basis (tax charged):** issued invoices count on their issue date; credit notes subtract on their own date. Cancelled and replaced invoices are left out, and a revision counts on its own issue date.
+  - **Cash basis (tax collected):** each received payment's stored tax share counts on its payment date; refunds and reversals subtract theirs. A payment moved to a revision is dated on the day it moved, so only the change in tax share shows up in that period and nothing is counted twice.
+  - **Splitting collected tax:** payments hold one tax figure, so collected tax is split across jurisdictions and categories in proportion to the tax charged on the payment's invoice. The split uses exact cents, so the parts always add up.
+  - **Sales buckets:**
+    - *Taxable* means a rate actually applied.
+    - A taxable item that no jurisdiction taxes (delivery here) counts as *non-taxable*.
+    - Every taxable item on an exempt customer's invoice counts as *exempt*.
+  - **Outstanding tax:** tax charged on invoices issued by the end date, less what was collected by then. Tax collected beyond the charge (credited after payment) is shown separately as refund due.
+  - **Jurisdiction filter:** limits every tax figure and the taxable base to that jurisdiction. Non-taxable and exempt sales stay company-wide.
+  - **Exports:** `GET /tax-reports` returns the screen data; `GET /tax-reports/export?format=xlsx|csv&sheet=…` gives an Excel workbook with ten tabs (summary, by month, quarter, year, jurisdiction and category, refunds and credits, outstanding, invoice lines, payments) or one table as CSV.
+  - **Export safety:** CSV files carry a UTF-8 BOM. Text that looks like a formula gets a leading apostrophe so it stays text. Every export is audited (`EXPORT`). `exceljs` was added to the API.
+  - **Rate edits:** a rate's percentage can no longer change once an invoice has charged it (409 `TAX_RATE_IN_USE`). The way to change a rate is to end it and add a new one.
+  - **Screens:** *Settings → Tax Rates* lists each jurisdiction with its dated rates and shows the combined rate each category is charged today. *Business → Tax Report* has date presets, a jurisdiction filter, Excel/CSV downloads and the disclaimer. Both are ADMIN only.
 
 ---
 
@@ -406,7 +420,7 @@ Each step ends with: build passes, tests pass, migrations run against a clean My
 | 8 | Invoice editor UI (FormArray grid, pickers, quick-add, live totals), list, detail, preview | web |
 | 9 | ✅ GCS storage, documents, PDF (invoice, credit note; receipts move to step 10), Nodemailer + email log + 9 templates, plus web actions | both |
 | 10 | ✅ Payments + adjustments + receipts; business transactions + closure/reopen rules (API + UI) | both |
-| 11 | Tax jurisdictions and rates UI (the API exists from step 6); tax reports (accrual vs cash) | both |
+| 11 | ✅ Tax jurisdictions and rates UI (the API exists from step 6); tax reports (accrual vs cash) | both |
 | 12 | Reports + CSV/XLSX export; finance dashboard + charts | both |
 | 13 | Audit-log viewer, user admin UI, overdue job | both |
 | 14 | E2E financial scenario tests (the brief's 12 scenarios), regression check of the public site, deployment docs | both |

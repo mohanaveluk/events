@@ -120,6 +120,19 @@ const ADMIN_ROUTES: Routes = [
           import('./transactions/transaction-detail/transaction-detail').then((m) => m.TransactionDetailComponent),
       },
 
+      {
+        path: 'taxes/report',
+        title: 'Tax report · Palmo Events',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./taxes/tax-report/tax-report').then((m) => m.TaxReportComponent),
+      },
+      {
+        path: 'settings/tax-rates',
+        title: 'Tax jurisdictions and rates · Palmo Events',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./taxes/tax-rates/tax-rates').then((m) => m.TaxRatesComponent),
+      },
+
       // --- Settings (ADMIN) ---------------------------------------------------------
       {
         path: 'settings',
