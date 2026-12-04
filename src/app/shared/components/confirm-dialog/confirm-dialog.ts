@@ -65,7 +65,7 @@ export interface ReasonAndCheck {
           type="button"
           [class]="data.danger ? 'btn-danger' : 'btn-gold'"
           [disabled]="!!data.reasonLabel && !reason().trim()"
-          (click)="ref.close(data.reasonLabel ? { reason: reason().trim(), checked: checked() } : true)"
+          (click)="ref.close(data.reasonLabel || data.checkLabel ? { reason: reason().trim(), checked: checked() } : true)"
         >
           {{ data.confirmText ?? 'Confirm' }}
         </button>
@@ -119,6 +119,20 @@ export class ConfirmService {
       })
       .afterClosed()
       .pipe(map((ok) => ok === true));
+  }
+
+  /** Like ask(), with the tick box given by checkLabel and no reason: emits whether it was ticked, or null when cancelled. */
+  askWithCheck(options: ConfirmOptions & { checkLabel: string }): Observable<{ checked: boolean } | null> {
+    return this.dialog
+      .open<ConfirmDialogComponent, ConfirmOptions, boolean | ReasonAndCheck>(ConfirmDialogComponent, {
+        data: { ...options, reasonLabel: undefined },
+        autoFocus: 'dialog',
+        restoreFocus: true,
+        panelClass: 'pe-confirm-panel',
+        width: '460px',
+      })
+      .afterClosed()
+      .pipe(map((r) => (typeof r === 'object' && r ? { checked: r.checked } : null)));
   }
 
   /** Like ask(), with a required reason box: emits the trimmed reason, or null when cancelled. */

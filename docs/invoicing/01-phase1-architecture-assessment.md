@@ -112,8 +112,26 @@ Delivery, setup, pickup, decoration labor and cleaning are products with `produc
 - An `idempotency_key` (unique) on payment creation prevents duplicate submissions from double-clicks or retries.
 - Overpayment is rejected in v1. A customer-credit workflow can come later.
 
+- *As built in step 10:*
+  - **Statuses:** a payment is `PENDING` (awaiting clearance, e.g. a check), `RECEIVED`, `FAILED`, `CANCELLED` (entered by mistake) or `REFUNDED` (fully). Pending payments count for nothing until confirmed. Confirming assigns the receipt number (`RCPT-YYYY-NNNNNN`). Payments are numbered `PAY-YYYY-NNNNNN`.
+  - **Adjustments:** `REFUND`, `REVERSAL` and `TRANSFER`. There is no `CORRECTION`: a wrong entry is cancelled and recorded again. Each refund carries its share of tax in the payment's own proportion, so repeated refunds never drift.
+  - **Overpayment:** rejected. The limit is the balance less pending payments.
+  - **Credit notes after payment:** a credit note can go up to the uncredited amount, even below what was paid. The balance then turns negative and the invoice shows **Refund due** until the money is refunded.
+  - **Revisions:** issuing a revision moves the original's received payments to it (a `TRANSFER` adjustment on the old payment, a new payment on the revision). It is refused while payments are pending, or when the revision totals less than what was paid.
+  - **Cancel:** refused while anything is paid (refund first) or a payment is pending.
+  - **Invoice payment status:** `UNPAID`, `PARTIALLY_PAID`, `PAID`, `PARTIALLY_REFUNDED` or `REFUNDED`, derived from the payment rows each time they change.
+  - **Receipts:** one receipt PDF per received payment, stored like invoice PDFs and stamped REFUNDED or VOID when that applies. Emails (payment received, partial payment, refund) go out after the commit and never undo the action.
+  - **Access:** payments, refunds and receipts are ADMIN only.
+
 ### D8. "Transaction" vs. database transaction
 The brief uses "transaction" for the customer order lifecycle. To avoid confusion with DB transactions and the payment `transaction_reference` field, the entity is **`BusinessTransaction`** (table `business_transactions`, number `TXN-2026-000001`). The UI still says "Transactions". It's created automatically with the first invoice and becomes the anchor for future quotations, scheduling and rental inventory (your Next-phase items).
+
+- *As built in step 10:*
+  - **One per invoice chain:** a transaction opens with the first draft and is shared by its revisions. A duplicated invoice opens a new one. The migration backfilled transactions for existing invoices.
+  - **Status** follows the current invoice: New, Invoiced, Payment pending, Partially paid, Payment completed, Refund due, Cancelled. **Closed** stays until an administrator reopens it.
+  - **Closing** needs an issued invoice, nothing owed either way, no pending payment, no open revision, and the administrator confirming the checks. It can email a paid-in-full thank-you.
+  - **While closed,** its invoices and payments can't change (409 `TRANSACTION_CLOSED`). Reopening needs a reason. Both are logged in `business_transaction_events`.
+  - **Screens:** Transactions (list, plus a detail page with the closing checklist, invoices, payments, credit notes, documents and a merged history) and Payments, both ADMIN only. Payments are recorded, confirmed, refunded and receipted from the invoice or transaction page.
 
 ### D9. Registration
 Open self-registration for a financial back office is risky. `POST /auth/register` will create a **`USER` that is `is_active = false`** until an ADMIN activates it. Admins can also create users directly. A seeded ADMIN is created from env vars on first migration.
@@ -387,7 +405,7 @@ Each step ends with: build passes, tests pass, migrations run against a clean My
 | 7 | Invoices: drafts, `/calculate`, issue (numbering), cancel, revise, credit notes, history | api |
 | 8 | Invoice editor UI (FormArray grid, pickers, quick-add, live totals), list, detail, preview | web |
 | 9 | ✅ GCS storage, documents, PDF (invoice, credit note; receipts move to step 10), Nodemailer + email log + 9 templates, plus web actions | both |
-| 10 | Payments + adjustments + receipts; business transactions + closure/reopen rules (API + UI) | both |
+| 10 | ✅ Payments + adjustments + receipts; business transactions + closure/reopen rules (API + UI) | both |
 | 11 | Tax jurisdictions and rates UI (the API exists from step 6); tax reports (accrual vs cash) | both |
 | 12 | Reports + CSV/XLSX export; finance dashboard + charts | both |
 | 13 | Audit-log viewer, user admin UI, overdue job | both |

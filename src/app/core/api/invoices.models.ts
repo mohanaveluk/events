@@ -14,6 +14,8 @@ export type DisplayStatus =
   | 'PARTIALLY_PAID'
   | 'PAID'
   | 'CREDITED'
+  | 'REFUND_DUE'
+  | 'PARTIALLY_REFUNDED'
   | 'REFUNDED'
   | 'CANCELLED'
   | 'VOID';
@@ -26,6 +28,8 @@ export const DISPLAY_STATUS: Record<DisplayStatus, { label: string; tone: 'muted
   PARTIALLY_PAID: { label: 'Partially paid', tone: 'warn' },
   PAID: { label: 'Paid', tone: 'ok' },
   CREDITED: { label: 'Credited', tone: 'muted' },
+  REFUND_DUE: { label: 'Refund due', tone: 'bad' },
+  PARTIALLY_REFUNDED: { label: 'Partly refunded', tone: 'warn' },
   REFUNDED: { label: 'Refunded', tone: 'muted' },
   CANCELLED: { label: 'Cancelled', tone: 'muted' },
   VOID: { label: 'Void', tone: 'muted' },
@@ -39,6 +43,8 @@ export interface InvoiceSummary {
   displayStatus: DisplayStatus;
   isOverdue: boolean;
   revisionNo: number;
+  /** The order (business transaction) the invoice belongs to. */
+  transactionId: string | null;
   customerId: string;
   customerCode: string;
   billToName: string;
@@ -186,6 +192,7 @@ export interface InvoiceDetail extends InvoiceSummary {
   revises: InvoiceLink | null;
   revisions: InvoiceLink[];
   creditNotes: CreditNoteSummary[];
+  transaction: { id: string; transactionNumber: string; status: string } | null;
 }
 
 // --- Requests ------------------------------------------------------------------------------
@@ -367,7 +374,7 @@ export interface EmailLog {
   to: string[];
   cc: string[];
   subject: string;
-  relatedType: 'INVOICE' | 'CREDIT_NOTE';
+  relatedType: 'INVOICE' | 'CREDIT_NOTE' | 'PAYMENT';
   relatedId: string;
   documentId: string | null;
   status: EmailStatus;
@@ -389,7 +396,7 @@ export type DocumentType = 'INVOICE_PDF' | 'CREDIT_NOTE_PDF' | 'RECEIPT_PDF' | '
 
 export interface StoredDocument {
   id: string;
-  ownerType: 'INVOICE' | 'CREDIT_NOTE' | 'CUSTOMER';
+  ownerType: 'INVOICE' | 'CREDIT_NOTE' | 'CUSTOMER' | 'PAYMENT';
   ownerId: string;
   docType: DocumentType;
   fileName: string;

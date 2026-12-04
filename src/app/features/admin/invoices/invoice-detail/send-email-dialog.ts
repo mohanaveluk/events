@@ -4,11 +4,12 @@ import { Observable } from 'rxjs';
 
 import { ApiResponse, describeHttpError } from '../../../../core/api/api.models';
 import { InvoicesApi } from '../../../../core/api/invoices.api';
+import { PaymentsApi } from '../../../../core/api/payments.api';
 import { EmailLog, SendEmailInput } from '../../../../core/api/invoices.models';
 
 export interface SendEmailData {
-  /** What is sent: the invoice (or a reminder about it), or a credit note. */
-  target: 'INVOICE' | 'CREDIT_NOTE';
+  /** What is sent: the invoice (or a reminder about it), a credit note, or a payment receipt. */
+  target: 'INVOICE' | 'CREDIT_NOTE' | 'RECEIPT';
   id: string;
   /** Shown in the title, e.g. PALMO-2026-000001. */
   number: string;
@@ -131,6 +132,7 @@ export function sendEmailInput(to: string, cc: string, message: string, kind: 'I
 })
 export class SendEmailDialogComponent {
   private readonly api = inject(InvoicesApi);
+  private readonly payments = inject(PaymentsApi);
   protected readonly data = inject<SendEmailData>(MAT_DIALOG_DATA);
   private readonly ref = inject(MatDialogRef<SendEmailDialogComponent, SendEmailResult>);
 
@@ -151,12 +153,14 @@ export class SendEmailDialogComponent {
 
   protected readonly title = computed(() => {
     if (this.data.target === 'CREDIT_NOTE') return `Email credit note ${this.data.number}`;
+    if (this.data.target === 'RECEIPT') return `Email receipt ${this.data.number}`;
     if (this.data.cancelled) return `Email cancellation of ${this.data.number}`;
     return this.kind() === 'REMINDER' ? `Send a reminder for ${this.data.number}` : `Email invoice ${this.data.number}`;
   });
 
   protected readonly intro = computed(() => {
     if (this.data.target === 'CREDIT_NOTE') return 'The credit note is attached as a PDF.';
+    if (this.data.target === 'RECEIPT') return 'Thanks the customer for the payment, with the receipt attached as a PDF.';
     if (this.data.cancelled) return 'Tells the customer the invoice was cancelled, with the cancelled PDF attached.';
     return this.kind() === 'REMINDER'
       ? 'A friendly reminder of the amount due (an overdue notice once past the due date), with the invoice attached.'
@@ -169,7 +173,11 @@ export class SendEmailDialogComponent {
     this.sending.set(true);
     this.error.set(null);
     const request: Observable<ApiResponse<EmailLog>> =
-      this.data.target === 'CREDIT_NOTE' ? this.api.sendCreditNote(this.data.id, body) : this.api.send(this.data.id, body);
+      this.data.target === 'CREDIT_NOTE'
+        ? this.api.sendCreditNote(this.data.id, body)
+        : this.data.target === 'RECEIPT'
+          ? this.payments.sendReceipt(this.data.id, body)
+          : this.api.send(this.data.id, body);
     request.subscribe({
       next: (r) => this.ref.close({ sent: r.data, attempted: true }),
       error: (err) => {

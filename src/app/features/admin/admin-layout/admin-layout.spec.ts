@@ -11,6 +11,8 @@ describe('navForRole', () => {
         '/admin/events',
         '/admin/pricing',
         '/admin/invoices',
+        '/admin/transactions',
+        '/admin/payments',
         '/admin/customers',
         '/admin/products',
         '/admin/settings',

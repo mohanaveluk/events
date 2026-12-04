@@ -98,6 +98,28 @@ const ADMIN_ROUTES: Routes = [
           import('./invoices/invoice-preview/invoice-preview').then((m) => m.InvoicePreviewComponent),
       },
 
+      // --- Payments and transactions (ADMIN) ---------------------------------------
+      {
+        path: 'payments',
+        title: 'Payments · Palmo Events',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./payments/payment-list/payment-list').then((m) => m.PaymentListComponent),
+      },
+      {
+        path: 'transactions',
+        title: 'Transactions · Palmo Events',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./transactions/transaction-list/transaction-list').then((m) => m.TransactionListComponent),
+      },
+      {
+        path: 'transactions/:id',
+        title: 'Transaction · Palmo Events',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./transactions/transaction-detail/transaction-detail').then((m) => m.TransactionDetailComponent),
+      },
+
       // --- Settings (ADMIN) ---------------------------------------------------------
       {
         path: 'settings',

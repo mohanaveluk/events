@@ -35,6 +35,8 @@ export const PAYMENT_FILTERS: { value: PaymentStatus | ''; label: string }[] = [
   { value: 'UNPAID', label: 'Unpaid' },
   { value: 'PARTIALLY_PAID', label: 'Partially paid' },
   { value: 'PAID', label: 'Paid' },
+  { value: 'PARTIALLY_REFUNDED', label: 'Partly refunded' },
+  { value: 'REFUNDED', label: 'Refunded' },
 ];
 
 const SORT_FIELDS: Record<string, string> = {

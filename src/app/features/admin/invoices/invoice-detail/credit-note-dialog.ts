@@ -55,7 +55,7 @@ export function creditNoteInput(reason: string, issueDate: string, rows: Row[]):
       <h2 mat-dialog-title>Credit note for {{ invoice.invoiceNumber }}</h2>
       <p class="muted">
         Enter a returned quantity or an amount (before tax) for each line to credit. Tax is reversed in proportion.
-        Balance due: <strong>{{ invoice.balanceDue | money: invoice.currency }}</strong>.
+        Balance due: <strong>{{ invoice.balanceDue | money: invoice.currency }}</strong>. Crediting more than is still owed leaves a refund due to the customer.
       </p>
 
       @if (error(); as message) {

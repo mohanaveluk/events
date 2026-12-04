@@ -27,6 +27,10 @@ import { ConfirmService } from '../../../../shared/components/confirm-dialog/con
 import { DayjsDatePipe } from '../../../../shared/pipes/dayjs-date.pipe';
 import { MoneyPipe } from '../../../../shared/pipes/money.pipe';
 import { TrimZerosPipe } from '../../../../shared/pipes/trim-zeros.pipe';
+import { PaymentsApi } from '../../../../core/api/payments.api';
+import { ADJUSTMENT_LABEL, METHOD_LABEL, Payment, PAYMENT_STATUS, TRANSACTION_STATUS, TransactionStatus } from '../../../../core/api/payments.models';
+import { PaymentActions } from '../../payments/payment-actions';
+import { availableToPay } from '../../payments/payment-dialogs';
 import { CreditNoteDialogComponent } from './credit-note-dialog';
 import { SendEmailData, SendEmailDialogComponent, SendEmailResult } from './send-email-dialog';
 
@@ -58,6 +62,8 @@ export class InvoiceDetailComponent {
   private readonly toastr = inject(ToastrService);
   private readonly dialog = inject(MatDialog);
   protected readonly auth = inject(AuthService);
+  private readonly paymentsApi = inject(PaymentsApi);
+  private readonly paymentActions = inject(PaymentActions);
 
   readonly id = input.required<string>();
 
@@ -67,6 +73,10 @@ export class InvoiceDetailComponent {
   protected readonly templateLabel = EMAIL_TEMPLATE_LABEL;
   protected readonly accept = ATTACHMENT_ACCEPT;
   protected readonly formatBytes = formatBytes;
+  protected readonly paymentStatus = PAYMENT_STATUS;
+  protected readonly methodLabel = METHOD_LABEL;
+  protected readonly adjustmentLabel = ADJUSTMENT_LABEL;
+  protected readonly txnStatus = (s: string) => TRANSACTION_STATUS[s as TransactionStatus];
 
   protected readonly invoice = rxResource({
     params: () => this.id(),
@@ -111,6 +121,26 @@ export class InvoiceDetailComponent {
         .map((a) => ({ at: a.createdAt, label: AUDIT_LABEL[a.action], detail: null as string | null, by: a.userName })),
     ];
     return entries.sort((a, b) => a.at.localeCompare(b.at));
+  });
+
+  /** Payments of the invoice (ADMIN; drafts have none). */
+  protected readonly payments = rxResource({
+    params: () => (this.auth.isAdmin() && this.invoice.value() && !this.isDraft() ? this.id() : undefined),
+    stream: ({ params }) => this.paymentsApi.forInvoice(params),
+  });
+  /** What can still be recorded: the balance less pending payments. */
+  protected readonly available = computed(() => {
+    const inv = this.invoice.value();
+    return inv ? availableToPay(inv.balanceDue, this.payments.value() ?? []) : '0.00';
+  });
+  protected readonly canRecordPayment = computed(
+    () => this.isIssued() && this.auth.isAdmin() && this.available() !== '0.00' && this.invoice.value()?.transaction?.status !== 'CLOSED',
+  );
+  protected readonly isClosed = computed(() => this.invoice.value()?.transaction?.status === 'CLOSED');
+  /** Credits exceed what is still owed: this much is due back to the customer. */
+  protected readonly refundDue = computed(() => {
+    const b = this.invoice.value()?.balanceDue ?? '0.00';
+    return b.startsWith('-') ? b.slice(1) : null;
   });
 
   protected readonly isDraft = computed(() => this.invoice.value()?.status === 'DRAFT');
@@ -246,6 +276,52 @@ export class InvoiceDetailComponent {
         this.invoice.reload();
         this.history.reload();
       });
+  }
+
+  // --- Payments (ADMIN) ---------------------------------------------------------------------
+
+  private afterPayment = (changed: boolean): void => {
+    if (!changed) return;
+    this.invoice.reload();
+    this.payments.reload();
+    this.emails.reload();
+    if (this.showHistory()) this.history.reload();
+  };
+
+  recordPayment(inv: InvoiceDetail): void {
+    this.paymentActions
+      .record({ invoiceId: inv.id, invoiceNumber: inv.invoiceNumber ?? '', currency: inv.currency, available: this.available(), billToEmail: inv.billToEmail })
+      .subscribe(this.afterPayment);
+  }
+
+  confirmPayment(p: Payment, inv: InvoiceDetail): void {
+    this.paymentActions.confirmReceived(p, inv.billToEmail).subscribe(this.afterPayment);
+  }
+
+  markNotReceived(p: Payment, action: 'FAILED' | 'CANCELLED'): void {
+    this.paymentActions.markNotReceived(p, action).subscribe(this.afterPayment);
+  }
+
+  refundPayment(p: Payment, inv: InvoiceDetail): void {
+    const due = this.refundDue();
+    const suggested = due && Number(due) <= Number(p.refundable) ? due : null;
+    this.paymentActions.refund(p, inv.billToEmail, suggested).subscribe(this.afterPayment);
+  }
+
+  /** Refunds what is due back from the newest payment that can cover it. */
+  refundDueAmount(inv: InvoiceDetail): void {
+    const due = this.refundDue();
+    const list = [...(this.payments.value() ?? [])].reverse();
+    const p = list.find((x) => x.status === 'RECEIVED' && due && Number(x.refundable) >= Number(due)) ?? list.find((x) => x.status === 'RECEIVED' && x.refundable !== '0.00');
+    if (p) this.refundPayment(p, inv);
+  }
+
+  receipt(p: Payment): void {
+    this.paymentActions.receipt(p);
+  }
+
+  emailReceipt(p: Payment, inv: InvoiceDetail): void {
+    this.paymentActions.emailReceipt(p, inv.billToEmail).subscribe((attempted) => attempted && this.emails.reload());
   }
 
   // --- PDF, email and attachments ----------------------------------------------------------------

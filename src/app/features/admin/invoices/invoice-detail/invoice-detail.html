@@ -29,6 +29,10 @@
           · revises
           <a [routerLink]="['/admin/invoices', inv.revises.id]" class="mono">{{ inv.revises.invoiceNumber }}</a>
         }
+        @if (inv.transaction && auth.isAdmin()) {
+          · <a [routerLink]="['/admin/transactions', inv.transaction.id]" class="mono" title="The order this invoice belongs to">{{ inv.transaction.transactionNumber }}</a>
+          <span [class]="'badge badge--small badge--' + txnStatus(inv.transaction.status).tone">{{ txnStatus(inv.transaction.status).label }}</span>
+        }
       </p>
     </div>
     <div class="page-head__actions">
@@ -51,8 +55,13 @@
           <span class="material-icons" aria-hidden="true">task_alt</span> Issue
         </button>
       }
-      @if (isIssued() && auth.isAdmin()) {
-        <button type="button" class="btn-gold" [disabled]="busy()" (click)="creditNote(inv)">
+      @if (canRecordPayment()) {
+        <button type="button" class="btn-gold" [disabled]="busy()" (click)="recordPayment(inv)">
+          <span class="material-icons" aria-hidden="true">payments</span> Record payment
+        </button>
+      }
+      @if (isIssued() && auth.isAdmin() && !isClosed()) {
+        <button type="button" [class]="canRecordPayment() ? 'btn-ghost' : 'btn-gold'" [disabled]="busy()" (click)="creditNote(inv)">
           <span class="material-icons" aria-hidden="true">receipt</span> Credit note
         </button>
       }
@@ -71,7 +80,7 @@
         <button mat-menu-item type="button" [disabled]="busy()" (click)="duplicate(inv)">
           <span class="material-icons menu-icon" aria-hidden="true">content_copy</span> Duplicate as new draft
         </button>
-        @if (isIssued() && auth.isAdmin()) {
+        @if (isIssued() && auth.isAdmin() && !isClosed()) {
           <button mat-menu-item type="button" (click)="revise(inv)">
             <span class="material-icons menu-icon" aria-hidden="true">edit_note</span>
             {{ openRevision() ? 'Continue revision' : 'Revise' }}
@@ -90,6 +99,26 @@
   </div>
 
   <!-- Notices -->
+  @if (isClosed() && inv.transaction; as t) {
+    <div class="alert alert--info" role="status">
+      <span class="material-icons" aria-hidden="true">lock</span>
+      <span>
+        Transaction <a [routerLink]="['/admin/transactions', t.id]" class="mono">{{ t.transactionNumber }}</a> is closed:
+        its invoices and payments can't change until an administrator reopens it.
+      </span>
+    </div>
+  }
+  @if (isIssued() && refundDue(); as due) {
+    <div class="alert alert--error" role="status">
+      <span class="material-icons" aria-hidden="true">undo</span>
+      <span>
+        Credits leave the customer having paid {{ due | money: inv.currency }} more than they owe.
+        @if (auth.isAdmin() && !isClosed()) {
+          <button type="button" class="btn-link" (click)="refundDueAmount(inv)">Refund {{ due | money: inv.currency }}</button>
+        }
+      </span>
+    </div>
+  }
   @if (openRevision(); as rev) {
     <div class="alert alert--info" role="status">
       <span class="material-icons" aria-hidden="true">edit_note</span>
@@ -277,6 +306,122 @@
         </section>
       }
 
+      @if (auth.isAdmin() && !isDraft()) {
+        <section class="card" aria-labelledby="sec-payments">
+          <div class="history-head">
+            <h2 id="sec-payments">Payments</h2>
+            @if (canRecordPayment()) {
+              <button type="button" class="btn-link" (click)="recordPayment(inv)">
+                <span class="material-icons" aria-hidden="true">add</span> Record payment
+              </button>
+            }
+          </div>
+          @if (payments.value(); as list) {
+            @if (list.length) {
+              <table class="lines-table pay-table">
+                <thead>
+                  <tr>
+                    <th>Payment</th>
+                    <th>Date</th>
+                    <th>Method</th>
+                    <th>Status</th>
+                    <th class="num">Amount</th>
+                    <th class="num" aria-label="Actions"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (p of list; track p.id) {
+                    <tr [class.is-void]="p.status === 'FAILED' || p.status === 'CANCELLED'">
+                      <td>
+                        <span class="mono">{{ p.paymentNumber }}</span>
+                        @if (p.receiptNumber) {
+                          <small class="muted block">Receipt {{ p.receiptNumber }}</small>
+                        }
+                        @if (p.isDeposit) {
+                          <span class="chip chip--small">Deposit</span>
+                        }
+                        @if (p.transferredFromPaymentId) {
+                          <small class="muted block">Carried over from the replaced invoice</small>
+                        }
+                      </td>
+                      <td>{{ p.paymentDate | dayjsDate: 'MMM D, YYYY' }}</td>
+                      <td>
+                        {{ methodLabel[p.method] }}
+                        @if (p.transactionReference) {
+                          <small class="muted block">{{ p.transactionReference }}</small>
+                        }
+                      </td>
+                      <td>
+                        <span [class]="'badge badge--' + paymentStatus[p.status].tone">{{ paymentStatus[p.status].label }}</span>
+                        @if (p.statusReason) {
+                          <small class="muted block">{{ p.statusReason }}</small>
+                        }
+                      </td>
+                      <td class="num amount">{{ p.amount | money: p.currency }}</td>
+                      <td class="num nowrap">
+                        @if (p.receiptNumber) {
+                          <button type="button" class="row-btn" (click)="receipt(p)" [attr.aria-label]="'Download receipt ' + p.receiptNumber" title="Download receipt">
+                            <span class="material-icons" aria-hidden="true">picture_as_pdf</span>
+                          </button>
+                          <button type="button" class="row-btn" (click)="emailReceipt(p, inv)" [attr.aria-label]="'Email receipt ' + p.receiptNumber" title="Email the receipt">
+                            <span class="material-icons" aria-hidden="true">mail</span>
+                          </button>
+                        }
+                        @if (isIssued() && !isClosed() && (p.status === 'PENDING' || p.status === 'RECEIVED')) {
+                          <button type="button" class="row-btn" [matMenuTriggerFor]="payMenu" [attr.aria-label]="'Actions for ' + p.paymentNumber" title="More">
+                            <span class="material-icons" aria-hidden="true">more_vert</span>
+                          </button>
+                          <mat-menu #payMenu="matMenu" xPosition="before">
+                            @if (p.status === 'PENDING') {
+                              <button mat-menu-item type="button" (click)="confirmPayment(p, inv)">
+                                <span class="material-icons menu-icon" aria-hidden="true">task_alt</span> Confirm received
+                              </button>
+                            }
+                            @if (p.status === 'RECEIVED' && p.refundable !== '0.00') {
+                              <button mat-menu-item type="button" (click)="refundPayment(p, inv)">
+                                <span class="material-icons menu-icon" aria-hidden="true">undo</span> Refund
+                              </button>
+                            }
+                            @if (p.status === 'PENDING' || (p.amountRefunded === '0.00' && p.amountTransferred === '0.00')) {
+                              <button mat-menu-item type="button" (click)="markNotReceived(p, 'FAILED')">
+                                <span class="material-icons menu-icon menu-icon--danger" aria-hidden="true">money_off</span> Mark as failed
+                              </button>
+                              <button mat-menu-item type="button" (click)="markNotReceived(p, 'CANCELLED')">
+                                <span class="material-icons menu-icon menu-icon--danger" aria-hidden="true">block</span> Cancel (entered by mistake)
+                              </button>
+                            }
+                          </mat-menu>
+                        }
+                      </td>
+                    </tr>
+                    @for (a of p.adjustments ?? []; track a.id) {
+                      <tr class="pay-adj">
+                        <td colspan="4">
+                          <span class="material-icons" aria-hidden="true">subdirectory_arrow_right</span>
+                          {{ adjustmentLabel[a.type] }} {{ a.adjustmentDate | dayjsDate: 'MMM D, YYYY' }}
+                          <span class="muted">· {{ a.reason }}</span>
+                        </td>
+                        <td class="num amount">−{{ a.amount | money: p.currency }}</td>
+                        <td></td>
+                      </tr>
+                    }
+                  }
+                </tbody>
+              </table>
+            } @else {
+              <p class="muted small">
+                No payments yet.
+                @if (canRecordPayment()) {
+                  <button type="button" class="btn-link" (click)="recordPayment(inv)">Record one</button>
+                }
+              </p>
+            }
+          } @else if (payments.isLoading()) {
+            <p class="muted small">Loading…</p>
+          }
+        </section>
+      }
+
       @if (!isDraft()) {
         <section class="card" aria-labelledby="sec-emails">
           <h2 id="sec-emails">Emails</h2>
@@ -449,6 +594,9 @@
           }
           @if (inv.amountPaid !== '0.00') {
             <div><dt>Paid</dt><dd>−{{ inv.amountPaid | money: inv.currency }}</dd></div>
+          }
+          @if (inv.amountRefunded !== '0.00') {
+            <div><dt>Refunded</dt><dd>{{ inv.amountRefunded | money: inv.currency }}</dd></div>
           }
           @if (inv.status === 'ISSUED') {
             <div class="totals__balance"><dt>Balance due</dt><dd>{{ inv.balanceDue | money: inv.currency }}</dd></div>

@@ -1,0 +1,99 @@
+// Styles for the transaction screens.
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 140px;
+
+  &__bar {
+    flex: 1;
+    height: 6px;
+    border-radius: 999px;
+    background: #efeae0;
+    overflow: hidden;
+
+    span {
+      display: block;
+      height: 100%;
+      background: var(--brand-gold);
+      border-radius: 999px;
+    }
+  }
+
+  small {
+    color: var(--brand-muted);
+  }
+}
+
+.progress--big {
+  min-width: 0;
+
+  .progress__bar {
+    height: 10px;
+  }
+
+  strong {
+    font-size: 0.95rem;
+  }
+}
+
+.figure--wide {
+  min-width: 220px;
+}
+
+.checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  font-size: 0.9rem;
+
+  li {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    color: var(--brand-muted);
+
+    .material-icons {
+      font-size: 19px;
+    }
+
+    &.is-ok {
+      color: inherit;
+
+      .material-icons {
+        color: #22693b;
+      }
+    }
+  }
+}
+
+.doc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  font-size: 0.88rem;
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .btn-link {
+    padding: 0;
+    text-align: left;
+    word-break: break-all;
+  }
+}
+
+.hist-icon {
+  font-size: 15px;
+  vertical-align: -3px;
+  margin-right: 4px;
+  color: var(--brand-gold-dark);
+}
