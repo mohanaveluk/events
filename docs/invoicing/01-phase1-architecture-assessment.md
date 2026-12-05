@@ -184,6 +184,28 @@ Everything is stored in UTC (TypeORM `timezone: 'Z'`). Business dates (invoice, 
   - **Rate edits:** a rate's percentage can no longer change once an invoice has charged it (409 `TAX_RATE_IN_USE`). The way to change a rate is to end it and add a new one.
   - **Screens:** *Settings → Tax Rates* lists each jurisdiction with its dated rates and shows the combined rate each category is charged today. *Business → Tax Report* has date presets, a jurisdiction filter, Excel/CSV downloads and the disclaimer. Both are ADMIN only.
 
+- *As built in step 12 (reports and finance dashboard):*
+  - **Reports:** `GET /reports` lists eight reports with their layouts and filters: invoices, payments, refunds and reversals, business performance (revenue), outstanding receivables, customers, products and services, and events. `GET /reports/:name` pages, sorts and totals one; `GET /reports/:name/export?format=xlsx|csv` downloads every row with a totals row. Sales tax stays on the step 11 tax report.
+  - **One engine:** each layout is a SQL query whose columns are declared once, so the screen, the totals and the exports come from the same figures. Totals are summed over every row, not the page. Sorting only accepts declared columns. A unit test checks that every layout binds exactly one parameter per placeholder, whatever the filters.
+  - **Periods:** `from`/`to`, or `month`, `quarter` or `year` (the most specific wins). The default is 1 January to today. *Outstanding* is "as of today" unless a period is chosen, which then limits it to invoices issued in it.
+  - **Dating rules (match the tax report):**
+    - Invoices count on their issue date; drafts count on the day they were created.
+    - Credit notes count on their own date.
+    - Payments count on their payment date; a payment moved to a revision is not counted again.
+    - Refunds and reversals count on their adjustment date.
+    - Summaries count issued invoices unless a status is chosen. Cancelled and replaced invoices are not sales.
+  - **Products report:** lines sold on issued invoices less credit-note lines, after discounts and before tax. Custom lines are grouped as "Custom items". Invoice counts per product are not summed, because one invoice can hold several products.
+  - **Dashboard:** `GET /reports/dashboard` returns:
+    - figures for the period: net invoiced, net collected, net tax charged, discounts, invoice counts by payment state, closed transactions;
+    - figures for today: owed, overdue, refunds due, pending payments, open transactions, draft invoices;
+    - chart series: monthly net invoiced and collected (up to 24 months), net invoiced for the last five years, receivables at each month end, invoices by status, payments by method, top customers and categories, and monthly tax from the tax report.
+  - **Receivables at a month end:** each of today's issued invoices, less credit notes and payments dated by then, plus refunds, reversals and moved-out payments dated by then, never below zero. Invoices replaced by a revision since then are not shown, only the revision.
+  - **Exports:** same safeguards as step 11 (BOM, formula-safe text), audited as `EXPORT` under the new `REPORTS` audit module. Quantities keep three decimals (new `quantity` column kind). The limit is 50,000 rows; past that, the API asks for a shorter period.
+  - **Screens (ADMIN):**
+    - *Business → Finance:* date presets, figure tiles that link to the matching report, and line, bar and ranked-bar charts.
+    - *Business → Reports:* report tabs, layout switch, filters kept in the URL, sortable paged table with totals, Excel/CSV.
+    - Charts are hand-drawn SVG, so no new dependency. They use three colour-blind-checked series colours, a legend plus end labels, hover and keyboard tooltips, and a table view on every chart.
+
 ---
 
 ## 3. Entity relationship design
@@ -421,7 +443,7 @@ Each step ends with: build passes, tests pass, migrations run against a clean My
 | 9 | ✅ GCS storage, documents, PDF (invoice, credit note; receipts move to step 10), Nodemailer + email log + 9 templates, plus web actions | both |
 | 10 | ✅ Payments + adjustments + receipts; business transactions + closure/reopen rules (API + UI) | both |
 | 11 | ✅ Tax jurisdictions and rates UI (the API exists from step 6); tax reports (accrual vs cash) | both |
-| 12 | Reports + CSV/XLSX export; finance dashboard + charts | both |
+| 12 | ✅ Reports + CSV/XLSX export; finance dashboard + charts | both |
 | 13 | Audit-log viewer, user admin UI, overdue job | both |
 | 14 | E2E financial scenario tests (the brief's 12 scenarios), regression check of the public site, deployment docs | both |
 

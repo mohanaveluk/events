@@ -121,6 +121,19 @@ const ADMIN_ROUTES: Routes = [
       },
 
       {
+        path: 'finance',
+        title: 'Finance · Palmo Events',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./reports/finance-dashboard/finance-dashboard').then((m) => m.FinanceDashboardComponent),
+      },
+      { path: 'reports', pathMatch: 'full', redirectTo: 'reports/invoices' },
+      {
+        path: 'reports/:name',
+        title: 'Reports · Palmo Events',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./reports/report-viewer/report-viewer').then((m) => m.ReportViewerComponent),
+      },
+      {
         path: 'taxes/report',
         title: 'Tax report · Palmo Events',
         canActivate: [adminGuard],

@@ -39,6 +39,8 @@ export const ADMIN_NAV: AdminNavSection[] = [
       { label: 'Invoices', icon: 'receipt_long', link: '/admin/invoices', exact: false },
       { label: 'Transactions', icon: 'work_history', link: '/admin/transactions', exact: false, roles: [RoleCode.ADMIN] },
       { label: 'Payments', icon: 'payments', link: '/admin/payments', exact: false, roles: [RoleCode.ADMIN] },
+      { label: 'Finance', icon: 'insights', link: '/admin/finance', exact: false, roles: [RoleCode.ADMIN] },
+      { label: 'Reports', icon: 'assessment', link: '/admin/reports', exact: false, roles: [RoleCode.ADMIN] },
       { label: 'Tax Report', icon: 'request_quote', link: '/admin/taxes/report', exact: false, roles: [RoleCode.ADMIN] },
       { label: 'Customers', icon: 'groups', link: '/admin/customers', exact: false },
       { label: 'Products & Services', icon: 'inventory_2', link: '/admin/products', exact: false },

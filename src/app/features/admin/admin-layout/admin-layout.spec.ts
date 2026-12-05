@@ -13,6 +13,8 @@ describe('navForRole', () => {
         '/admin/invoices',
         '/admin/transactions',
         '/admin/payments',
+        '/admin/finance',
+        '/admin/reports',
         '/admin/taxes/report',
         '/admin/settings/tax-rates',
         '/admin/customers',
