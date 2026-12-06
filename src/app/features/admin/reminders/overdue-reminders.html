@@ -1,0 +1,139 @@
+<div class="page-head">
+  <div>
+    <h1>Overdue reminders</h1>
+    <p>Customers with unpaid invoices past their due date get a reminder email with the invoice attached, on a schedule. This page shows who is due and lets you send them now.</p>
+  </div>
+  @if (preview.value(); as p) {
+    <button type="button" class="btn-gold" [disabled]="running() || !p.mailEnabled || due() === 0" (click)="run()">
+      <span class="material-icons" aria-hidden="true">notifications_active</span>
+      {{ running() ? 'Sending…' : due() ? 'Send ' + due() + ' due ' + (due() === 1 ? 'reminder' : 'reminders') + ' now' : 'No reminders due' }}
+    </button>
+  }
+</div>
+
+@if (preview.isLoading() && !preview.value()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+@if (preview.error()) {
+  <div class="alert alert--error" role="alert">
+    <span class="material-icons" aria-hidden="true">cloud_off</span>
+    The reminder schedule could not be loaded.
+    <button type="button" class="btn-link" (click)="preview.reload()">Try again</button>
+  </div>
+}
+
+@if (preview.value(); as p) {
+  @if (!p.mailEnabled) {
+    <div class="alert alert--error" role="status">
+      <span class="material-icons" aria-hidden="true">mail_lock</span>
+      Email is turned off on this server, so no reminders can be sent. Turn on MAIL_ENABLED and the SMTP settings to use reminders.
+    </div>
+  }
+
+  <div class="facts">
+    <div class="fact">
+      <small>Schedule</small>
+      @if (p.settings.reminderMax > 0) {
+        <strong>Every {{ p.settings.reminderIntervalDays }} {{ p.settings.reminderIntervalDays === 1 ? 'day' : 'days' }}, up to {{ p.settings.reminderMax }}</strong>
+        <p>Starting {{ p.settings.overdueGraceDays }} {{ p.settings.overdueGraceDays === 1 ? 'day' : 'days' }} after the due date. Set by the server's OVERDUE_* settings.</p>
+      } @else {
+        <strong class="off">Turned off</strong>
+        <p>OVERDUE_REMINDER_MAX is 0.</p>
+      }
+    </div>
+    <div class="fact">
+      <small>Automatic daily run</small>
+      @if (p.schedulerEnabled) {
+        <strong class="on">On</strong>
+        <p>A scheduler calls the reminders job with its token. You can also send due reminders here at any time.</p>
+      } @else {
+        <strong class="off">Not set up</strong>
+        <p>Set JOBS_TOKEN and schedule a daily call to send reminders automatically. Until then, send them from this page.</p>
+      }
+    </div>
+    <div class="fact">
+      <small>Last run</small>
+      @if (p.lastRun; as r) {
+        <strong>{{ r.at | date: 'MMM d, y, h:mm a' }}</strong>
+        <p>{{ r.trigger === 'SCHEDULER' ? 'Automatic' : 'Sent by an administrator' }}: {{ r.sent }} sent@if (r.failed) {, {{ r.failed }} failed} of {{ r.overdue }} overdue.</p>
+      } @else {
+        <strong>Never</strong>
+      }
+    </div>
+    <div class="fact">
+      <small>Today ({{ p.today }})</small>
+      <strong>{{ p.invoices.length }} overdue {{ p.invoices.length === 1 ? 'invoice' : 'invoices' }}</strong>
+      <p>{{ summary(p.decisions) }}.</p>
+    </div>
+  </div>
+
+  @if (lastResult(); as r) {
+    <div class="alert run-result" [class.alert--error]="r.failed > 0" [class.alert--info]="r.failed === 0" role="status">
+      <span class="material-icons" aria-hidden="true">{{ r.failed ? 'error_outline' : 'task_alt' }}</span>
+      <div>
+        <strong>{{ r.sent }} {{ r.sent === 1 ? 'reminder' : 'reminders' }} sent</strong>@if (r.failed) {, {{ r.failed }} failed}.
+        @if (failures().length) {
+          <ul>
+            @for (f of failures(); track f.invoiceId) {
+              <li>{{ f.invoiceNumber }} ({{ f.customerName }}): {{ f.error ?? 'the email could not be sent' }}</li>
+            }
+          </ul>
+        }
+      </div>
+    </div>
+  }
+
+  <div class="table-wrap">
+    @if (preview.isLoading()) {
+      <mat-progress-bar class="loading-bar" mode="indeterminate" />
+    }
+    @if (p.invoices.length) {
+      <table class="plain">
+        <thead>
+          <tr>
+            <th>Invoice</th>
+            <th>Customer</th>
+            <th>Due</th>
+            <th class="num">Balance</th>
+            <th class="num">Sent</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (i of p.invoices; track i.invoiceId) {
+            <tr>
+              <td class="nowrap"><a class="btn-link" [routerLink]="['/admin/invoices', i.invoiceId]">{{ i.invoiceNumber }}</a></td>
+              <td>
+                {{ i.customerName }}
+                <span class="sub">{{ i.email ?? 'No email address' }}</span>
+              </td>
+              <td class="nowrap">
+                {{ i.dueDate | date: 'MMM d, y' }}
+                <span class="sub">{{ i.daysOverdue }} {{ i.daysOverdue === 1 ? 'day' : 'days' }} overdue</span>
+              </td>
+              <td class="num amount">{{ i.balanceDue | money: currency() }}</td>
+              <td class="num">
+                {{ i.remindersSent }}
+                @if (i.lastReminderAt) {
+                  <span class="sub">last {{ i.lastReminderAt | date: 'MMM d' }}</span>
+                }
+              </td>
+              <td>
+                @let t = tone[i.decision];
+                <span class="badge" [class.badge--info]="t === 'info'" [class.badge--warn]="t === 'warn'" [class.badge--bad]="t === 'bad'">{{ label[i.decision] }}</span>
+                @if (i.decision === 'RECENTLY_REMINDED' && i.nextReminderAt) {
+                  <span class="sub">next {{ i.nextReminderAt | date: 'MMM d' }}</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <div class="table-empty">
+        <span class="material-icons" aria-hidden="true">celebration</span>
+        <p>No invoices are overdue past the grace period.</p>
+      </div>
+    }
+  </div>
+}

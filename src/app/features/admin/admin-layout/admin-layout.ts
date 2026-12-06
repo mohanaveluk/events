@@ -71,6 +71,9 @@ export const ADMIN_NAV: AdminNavSection[] = [
         exact: false,
         roles: [RoleCode.ADMIN],
       },
+      { label: 'Overdue Reminders', icon: 'notifications_active', link: '/admin/reminders', exact: false, roles: [RoleCode.ADMIN] },
+      { label: 'Users', icon: 'manage_accounts', link: '/admin/users', exact: false, roles: [RoleCode.ADMIN] },
+      { label: 'Audit Log', icon: 'history', link: '/admin/audit-logs', exact: false, roles: [RoleCode.ADMIN] },
     ],
   },
   {

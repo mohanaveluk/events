@@ -171,6 +171,25 @@ const ADMIN_ROUTES: Routes = [
           import('./settings/reference-list/reference-list').then((m) => m.ReferenceListComponent),
       },
 
+      {
+        path: 'users',
+        title: 'Users · Palmo Events',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./users/user-list').then((m) => m.UserListComponent),
+      },
+      {
+        path: 'audit-logs',
+        title: 'Audit log · Palmo Events',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./audit-log/audit-log').then((m) => m.AuditLogComponent),
+      },
+      {
+        path: 'reminders',
+        title: 'Overdue reminders · Palmo Events',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./reminders/overdue-reminders').then((m) => m.OverdueRemindersComponent),
+      },
+
       // --- Website content (ADMIN) ------------------------------------------------------
       {
         path: 'events',

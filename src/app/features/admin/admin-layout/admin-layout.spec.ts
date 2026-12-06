@@ -22,6 +22,9 @@ describe('navForRole', () => {
         '/admin/settings',
         '/admin/settings/product-categories',
         '/admin/settings/tax-categories',
+        '/admin/reminders',
+        '/admin/users',
+        '/admin/audit-logs',
         '/admin/profile',
       ]),
     );

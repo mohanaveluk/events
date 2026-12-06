@@ -206,6 +206,29 @@ Everything is stored in UTC (TypeORM `timezone: 'Z'`). Business dates (invoice, 
     - *Business → Reports:* report tabs, layout switch, filters kept in the URL, sortable paged table with totals, Excel/CSV.
     - Charts are hand-drawn SVG, so no new dependency. They use three colour-blind-checked series colours, a legend plus end labels, hover and keyboard tooltips, and a table view on every chart.
 
+- *As built in step 13 (users, audit log, overdue reminders):*
+  - **Users (ADMIN, *Settings → Users*):**
+    - Search, role and status filters. Each user gets one status, most urgent first: *Locked*, *Awaiting approval* (registered, never activated), *Inactive*, *Active*. A banner counts the registrations waiting.
+    - Create (with a first password under the same policy as the API) and edit name, phone and role. Email is fixed once created.
+    - Activate and deactivate, with a confirmation. You cannot deactivate yourself, and the API still refuses to remove the last active admin.
+    - New `POST /users/:id/unlock` clears a lockout.
+    - New `POST /users/:id/password-reset` sends the same email as "Forgot password". It is audited as sent by that administrator, and refused for inactive users. The response says whether email is turned on, so the screen can say no link went out.
+    - Each user links to their activity in the audit log.
+  - **Audit log (ADMIN, *Settings → Audit Log*):**
+    - Read-only and paged, newest first.
+    - Filters: module, action and record type (lists come from new `GET /audit-logs/facets`), dates (local days, end exclusive), and user email or record id. Filters for one user or one record come from links (`?userId=`, `?entityId=`), and each record id in the list opens that record's history.
+    - An entry opens to show who, when, IP, browser and request id, and its values before and after. Changed fields are highlighted and listed first. Secrets were already redacted when the entry was written.
+  - **Overdue reminders:**
+    - Eligible invoices: issued, with a balance, and at least `OVERDUE_GRACE_DAYS` (default 1) past due.
+    - An invoice gets a reminder when it has had none yet, or when `OVERDUE_REMINDER_INTERVAL_DAYS` (default 7) have passed since the last one. A daily run may start up to 2 hours early. After `OVERDUE_REMINDER_MAX` reminders (default 3; 0 turns reminders off) it gets no more.
+    - Invoices are skipped when the customer has no email address or a payment is pending. A paid invoice drops out on its own.
+    - A reminder sent by hand from an invoice counts too: always toward the interval, and toward the limit once the invoice is overdue (it is then the same overdue email).
+    - The send is the step 9 overdue email with the PDF, so every email is logged in the email log.
+    - `POST /jobs/overdue-reminders` is for Cloud Scheduler. It is public but needs the `X-Job-Token` header to match `JOBS_TOKEN` (at least 32 characters). Without a configured token the endpoint does not exist (404). Suggested schedule: daily at 09:00 in the company's time zone.
+    - A MySQL named lock keeps two runs from overlapping; the second gets `409 JOB_RUNNING`. Each run is audited as `JOB_RUN` (module `JOBS`) with its counts: by the scheduler (no user) or by the administrator who pressed the button.
+    - *Settings → Overdue Reminders* shows the schedule, whether email and the scheduler are set up, the last run, and every overdue invoice with what the next run will do. *Send due reminders now* runs it on demand and lists any failures.
+  - **Dialogs:** Material caps dialogs at 560px, which clipped the wider payment and credit-note dialogs. The app now defaults dialogs to a 94vw maximum, and each dialog sets its own width.
+
 ---
 
 ## 3. Entity relationship design
@@ -444,7 +467,7 @@ Each step ends with: build passes, tests pass, migrations run against a clean My
 | 10 | ✅ Payments + adjustments + receipts; business transactions + closure/reopen rules (API + UI) | both |
 | 11 | ✅ Tax jurisdictions and rates UI (the API exists from step 6); tax reports (accrual vs cash) | both |
 | 12 | ✅ Reports + CSV/XLSX export; finance dashboard + charts | both |
-| 13 | Audit-log viewer, user admin UI, overdue job | both |
+| 13 | ✅ Audit-log viewer, user admin UI, overdue job | both |
 | 14 | E2E financial scenario tests (the brief's 12 scenarios), regression check of the public site, deployment docs | both |
 
 Steps 1–10 make a usable invoicing system. Steps 11–14 complete the brief.
