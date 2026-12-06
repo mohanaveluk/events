@@ -107,7 +107,7 @@ Delivery, setup, pickup, decoration labor and cleaning are products with `produc
 
 ### D7. Payments, refunds and the cash-basis tax split
 - `payments` are never edited after reaching `RECEIVED`. Corrections and refunds are rows in `payment_adjustments` (`REFUND`, `REVERSAL`, `CORRECTION`) that reference the original payment.
-- Each payment stores `tax_portion = amount × invoice.tax_total / invoice.grand_total`, captured at receipt time. Cash-basis "tax actually collected" reports then come from a simple SUM, without retroactive recalculation.
+- Each payment stores `tax_portion = amount × invoice.tax_total / invoice.grand_total`, captured at receipt time. *(Step 14: taken cumulatively, so the parts of a fully paid invoice add up to its exact tax.)* Cash-basis "tax actually collected" reports then come from a simple SUM, without retroactive recalculation.
 - `invoices.amount_paid`, `amount_refunded` and `balance_due` are **cached** values. They're recalculated from `payments` and `payment_adjustments` inside the same DB transaction that writes the payment, with a row lock on the invoice. The payment rows are the source of truth.
 - An `idempotency_key` (unique) on payment creation prevents duplicate submissions from double-clicks or retries.
 - Overpayment is rejected in v1. A customer-credit workflow can come later.
@@ -228,6 +228,12 @@ Everything is stored in UTC (TypeORM `timezone: 'Z'`). Business dates (invoice, 
     - A MySQL named lock keeps two runs from overlapping; the second gets `409 JOB_RUNNING`. Each run is audited as `JOB_RUN` (module `JOBS`) with its counts: by the scheduler (no user) or by the administrator who pressed the button.
     - *Settings → Overdue Reminders* shows the schedule, whether email and the scheduler are set up, the last run, and every overdue invoice with what the next run will do. *Send due reminders now* runs it on demand and lists any failures.
   - **Dialogs:** Material caps dialogs at 560px, which clipped the wider payment and credit-note dialogs. The app now defaults dialogs to a 94vw maximum, and each dialog sets its own width.
+
+- *As built in step 14 (financial scenarios, regression check, deployment docs):*
+  - **Scenarios:** `palmo-events-api/test/financial-scenarios.e2e-spec.ts` runs the brief's 12 critical scenarios end to end, with every expected amount worked out by hand.
+  - **Fix found by scenario 5–7:** each payment's tax share (D7) was rounded on its own, so an invoice paid in parts could record a cent less tax collected than charged. A payment's share is now the tax on everything received so far (net of refunds and transfers), less what earlier payments already hold, kept between 0 and the amount. A fully paid invoice now collects exactly its tax total. Payments moved to a revision use the same running method. Refunds already took exact shares.
+  - **Regression:** all suites pass (API 212 unit and 112 e2e, web 96). The public site was checked on this branch, and the invoicing commits never touched its content or pages.
+  - **Docs:** `palmo-events-api/docs/DEPLOYMENT.md` covers local setup, every environment variable, migrations, Cloud Run, Cloud SQL, the private bucket, Secret Manager, the single-site load balancer, the scheduler, smoke tests and operations. [`02-implementation-summary.md`](02-implementation-summary.md) lists what was built: tables, all 108 endpoints, routes, tests and limitations.
 
 ---
 
@@ -468,7 +474,7 @@ Each step ends with: build passes, tests pass, migrations run against a clean My
 | 11 | ✅ Tax jurisdictions and rates UI (the API exists from step 6); tax reports (accrual vs cash) | both |
 | 12 | ✅ Reports + CSV/XLSX export; finance dashboard + charts | both |
 | 13 | ✅ Audit-log viewer, user admin UI, overdue job | both |
-| 14 | E2E financial scenario tests (the brief's 12 scenarios), regression check of the public site, deployment docs | both |
+| 14 | ✅ E2E financial scenario tests (the brief's 12 scenarios), regression check of the public site, deployment docs | both |
 
 Steps 1–10 make a usable invoicing system. Steps 11–14 complete the brief.
 
