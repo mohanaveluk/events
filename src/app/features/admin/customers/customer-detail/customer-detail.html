@@ -1,0 +1,137 @@
+@if (customer.value(); as c) {
+  <div class="page-head">
+    <div>
+      <a class="back-link" routerLink="/admin/customers">
+        <span class="material-icons" aria-hidden="true">arrow_back</span> Customers
+      </a>
+      <h1>{{ c.displayName }}</h1>
+      <p>
+        <span class="mono">{{ c.customerCode }}</span> ·
+        {{ c.customerType === 'BUSINESS' ? 'Business' : 'Individual' }} ·
+        <span class="status" [class.status--off]="!c.isActive">{{ c.isActive ? 'Active' : 'Inactive' }}</span>
+        @if (c.isTaxExempt) {
+          <span class="chip">Tax exempt</span>
+        }
+      </p>
+    </div>
+    <div class="page-head__actions">
+      @if (auth.isAdmin()) {
+        <button
+          type="button"
+          [class]="c.isActive ? 'btn-danger-ghost' : 'btn-ghost'"
+          (click)="toggleStatus(c)"
+          [disabled]="busy()"
+        >
+          <span class="material-icons" aria-hidden="true">{{ c.isActive ? 'block' : 'check_circle' }}</span>
+          {{ c.isActive ? 'Deactivate' : 'Reactivate' }}
+        </button>
+      }
+      <a class="btn-ghost" [routerLink]="['/admin/customers', c.id, 'edit']">
+        <span class="material-icons" aria-hidden="true">edit</span> Edit
+      </a>
+      @if (c.isActive) {
+        <a class="btn-gold" routerLink="/admin/invoices/new" [queryParams]="{ customerId: c.id }">
+          <span class="material-icons" aria-hidden="true">receipt_long</span> New invoice
+        </a>
+      }
+    </div>
+  </div>
+
+  @if (!c.isActive) {
+    <div class="alert alert--info" role="status">
+      <span class="material-icons" aria-hidden="true">info</span>
+      This customer is inactive and won't be offered on new invoices.
+    </div>
+  }
+
+  <section class="card" aria-labelledby="sec-contact">
+    <h2 id="sec-contact">Contact and billing</h2>
+    <p class="card__sub">Shown in the "Bill to" block of new invoices.</p>
+    <dl class="details">
+      @if (c.customerType === 'BUSINESS') {
+        <div>
+          <dt>Contact</dt>
+          <dd>{{ [c.firstName, c.lastName].join(' ').trim() || '—' }}</dd>
+        </div>
+      }
+      <div>
+        <dt>Email</dt>
+        <dd>
+          @if (c.email) {
+            <a [href]="'mailto:' + c.email">{{ c.email }}</a>
+          } @else {
+            —
+          }
+        </dd>
+      </div>
+      <div>
+        <dt>Phone</dt>
+        <dd>
+          @if (c.phoneNumber) {
+            <a [href]="'tel:' + c.phoneNumber">{{ c.phoneNumber }}</a>
+          } @else {
+            —
+          }
+        </dd>
+      </div>
+      @if (c.alternatePhone) {
+        <div>
+          <dt>Alternate phone</dt>
+          <dd>{{ c.alternatePhone }}</dd>
+        </div>
+      }
+      <div>
+        <dt>Billing address</dt>
+        <dd>{{ address() || '—' }}</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="card" aria-labelledby="sec-tax">
+    <h2 id="sec-tax">Tax</h2>
+    <dl class="details">
+      <div>
+        <dt>Tax status</dt>
+        <dd>{{ c.isTaxExempt ? 'Exempt' : 'Taxable' }}</dd>
+      </div>
+      @if (c.isTaxExempt) {
+        <div>
+          <dt>Exemption certificate</dt>
+          <dd>{{ c.taxExemptNumber }}</dd>
+        </div>
+      }
+      <div>
+        <dt>Tax ID</dt>
+        <dd>{{ c.taxIdentifier || '—' }}</dd>
+      </div>
+    </dl>
+  </section>
+
+  @if (c.notes) {
+    <section class="card" aria-labelledby="sec-notes">
+      <h2 id="sec-notes">Notes</h2>
+      <dl class="details">
+        <div>
+          <dd>{{ c.notes }}</dd>
+        </div>
+      </dl>
+    </section>
+  }
+
+  <section class="card" aria-labelledby="sec-invoices">
+    <h2 id="sec-invoices">Invoices and payments</h2>
+    <p class="card__sub">Invoice history, totals paid and the outstanding balance will appear here once invoicing is enabled.</p>
+  </section>
+
+  <p class="muted">
+    Added {{ c.createdAt | date: 'MMM d, y' }} · Last updated {{ c.updatedAt | date: 'MMM d, y, h:mm a' }}
+  </p>
+} @else if (customer.isLoading()) {
+  <p class="muted">Loading…</p>
+} @else if (customer.error()) {
+  <div class="table-empty">
+    <span class="material-icons" aria-hidden="true">person_off</span>
+    <p>This customer could not be found.</p>
+    <a class="btn-ghost" routerLink="/admin/customers">Back to customers</a>
+  </div>
+}

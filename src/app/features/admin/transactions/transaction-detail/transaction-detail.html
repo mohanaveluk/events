@@ -1,0 +1,277 @@
+@if (txn.isLoading() && !txn.value()) {
+  <p class="muted">Loading…</p>
+} @else if (txn.error()) {
+  <div class="table-empty">
+    <span class="material-icons" aria-hidden="true">cloud_off</span>
+    <p>This transaction could not be loaded.</p>
+    <a class="btn-ghost" routerLink="/admin/transactions">Back to transactions</a>
+  </div>
+} @else if (txn.value(); as t) {
+  <div class="page-head">
+    <div>
+      <a class="back-link" routerLink="/admin/transactions">
+        <span class="material-icons" aria-hidden="true">arrow_back</span> Transactions
+      </a>
+      <h1 class="title">
+        <span class="mono">{{ t.transactionNumber }}</span>
+        <span [class]="'badge badge--' + statusInfo[t.status].tone">{{ statusInfo[t.status].label }}</span>
+      </h1>
+      <p>
+        {{ t.customerName }}
+        @if (t.eventName) {
+          · {{ t.eventName }}
+        }
+        @if (t.eventDate) {
+          · {{ t.eventDate | dayjsDate: 'MMM D, YYYY' }}
+        }
+        · opened {{ t.transactionDate | dayjsDate: 'MMM D, YYYY' }}
+      </p>
+    </div>
+    <div class="page-head__actions">
+      @if (t.invoiceId) {
+        <a class="btn-ghost" [routerLink]="['/admin/invoices', t.invoiceId]">
+          <span class="material-icons" aria-hidden="true">receipt_long</span> Invoice
+        </a>
+      }
+      @if (canRecordPayment()) {
+        <button type="button" class="btn-ghost" (click)="recordPayment(t)">
+          <span class="material-icons" aria-hidden="true">payments</span> Record payment
+        </button>
+      }
+      @if (isClosed()) {
+        <button type="button" class="btn-ghost" (click)="reopen(t)">
+          <span class="material-icons" aria-hidden="true">lock_open</span> Reopen
+        </button>
+      } @else {
+        <button
+          type="button"
+          class="btn-gold"
+          [disabled]="!t.canClose"
+          (click)="close(t)"
+          [title]="t.canClose ? 'Close this transaction' : 'See what is still needed below'"
+        >
+          <span class="material-icons" aria-hidden="true">lock</span> Close
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (isClosed()) {
+    <div class="alert alert--info" role="status">
+      <span class="material-icons" aria-hidden="true">lock</span>
+      <span>
+        Closed {{ t.closedAt | date: 'MMM d, y, h:mm a' }}.
+        @if (t.closureNotes) {
+          {{ t.closureNotes }}
+        }
+        Its invoices and payments are locked until it is reopened.
+      </span>
+    </div>
+  } @else if (t.reopenedAt) {
+    <div class="alert alert--info" role="status">
+      <span class="material-icons" aria-hidden="true">lock_open</span>
+      <span>Reopened {{ t.reopenedAt | date: 'MMM d, y, h:mm a' }}: {{ t.reopenReason }}</span>
+    </div>
+  }
+
+  <div class="figures">
+    <div class="figure">
+      <span>Total</span>
+      <strong class="amount">{{ t.totalAmount | money: t.currency }}</strong>
+    </div>
+    <div class="figure">
+      <span>Received</span>
+      <strong class="amount">{{ t.amountReceived | money: t.currency }}</strong>
+    </div>
+    <div class="figure" [class.figure--due]="t.outstandingAmount !== '0.00'">
+      <span>{{ t.outstandingAmount.startsWith('-') ? 'Due back to customer' : 'Outstanding' }}</span>
+      <strong class="amount">{{ (t.outstandingAmount.startsWith('-') ? t.outstandingAmount.slice(1) : t.outstandingAmount) | money: t.currency }}</strong>
+    </div>
+    <div class="figure figure--wide">
+      <span>Payment progress</span>
+      <div class="progress progress--big" [attr.aria-label]="paidPercent(t) + '% received'">
+        <span class="progress__bar"><span [style.width.%]="paidPercent(t)"></span></span>
+        <strong>{{ paidPercent(t) }}%</strong>
+      </div>
+    </div>
+  </div>
+
+  <div class="detail">
+    <div class="detail__main">
+      @if (!isClosed()) {
+        <section class="card" aria-labelledby="sec-close">
+          <h2 id="sec-close">Before closing</h2>
+          <ul class="checks">
+            @for (c of t.closeChecks; track c.code) {
+              <li [class.is-ok]="c.ok">
+                <span class="material-icons" aria-hidden="true">{{ c.ok ? 'check_circle' : 'radio_button_unchecked' }}</span>
+                {{ c.label }}
+              </li>
+            }
+            <li>
+              <span class="material-icons" aria-hidden="true">fact_check</span>
+              You confirm the administrative checks when you close it.
+            </li>
+          </ul>
+        </section>
+      }
+
+      <section class="card" aria-labelledby="sec-invoices">
+        <h2 id="sec-invoices">Invoices</h2>
+        <table class="lines-table">
+          <thead>
+            <tr>
+              <th>Invoice</th>
+              <th>Issued</th>
+              <th>Status</th>
+              <th class="num">Total</th>
+              <th class="num">Paid</th>
+              <th class="num">Balance</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (i of t.invoices; track i.id) {
+              <tr>
+                <td>
+                  <a [routerLink]="['/admin/invoices', i.id]" class="mono">{{ i.invoiceNumber ?? (i.revisionNo > 1 ? 'Revision draft' : 'Draft') }}</a>
+                  @if (i.isCurrent && t.invoices.length > 1) {
+                    <small class="muted block">Current</small>
+                  }
+                </td>
+                <td>{{ (i.issueDate | dayjsDate: 'MMM D, YYYY') || '—' }}</td>
+                <td><span [class]="'badge badge--' + invoiceBadge[i.displayStatus].tone">{{ invoiceBadge[i.displayStatus].label }}</span></td>
+                <td class="num amount">{{ i.grandTotal | money: t.currency }}</td>
+                <td class="num amount">{{ i.amountPaid | money: t.currency }}</td>
+                <td class="num amount">{{ i.status === 'ISSUED' ? (i.balanceDue | money: t.currency) : '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+
+      <section class="card" aria-labelledby="sec-payments">
+        <h2 id="sec-payments">Payments</h2>
+        @if (t.payments.length) {
+          <table class="lines-table pay-table">
+            <thead>
+              <tr>
+                <th>Payment</th>
+                <th>Date</th>
+                <th>Method</th>
+                <th>Status</th>
+                <th class="num">Amount</th>
+                <th class="num" aria-label="Receipt"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of t.payments; track p.id) {
+                <tr [class.is-void]="p.status === 'FAILED' || p.status === 'CANCELLED'">
+                  <td>
+                    <span class="mono">{{ p.paymentNumber }}</span>
+                    <small class="muted block">on {{ p.invoiceNumber }}</small>
+                  </td>
+                  <td>{{ p.paymentDate | dayjsDate: 'MMM D, YYYY' }}</td>
+                  <td>
+                    {{ methodLabel[p.method] }}
+                    @if (p.transactionReference) {
+                      <small class="muted block">{{ p.transactionReference }}</small>
+                    }
+                  </td>
+                  <td><span [class]="'badge badge--' + paymentStatus[p.status].tone">{{ paymentStatus[p.status].label }}</span></td>
+                  <td class="num amount">{{ p.amount | money: p.currency }}</td>
+                  <td class="num">
+                    @if (p.receiptNumber) {
+                      <button type="button" class="row-btn" (click)="receipt(p)" [attr.aria-label]="'Download receipt ' + p.receiptNumber" title="Download receipt">
+                        <span class="material-icons" aria-hidden="true">picture_as_pdf</span>
+                      </button>
+                    }
+                  </td>
+                </tr>
+                @for (a of p.adjustments ?? []; track a.id) {
+                  <tr class="pay-adj">
+                    <td colspan="4">
+                      <span class="material-icons" aria-hidden="true">subdirectory_arrow_right</span>
+                      {{ adjustmentLabel[a.type] }} {{ a.adjustmentDate | dayjsDate: 'MMM D, YYYY' }}
+                      <span class="muted">· {{ a.reason }}</span>
+                    </td>
+                    <td class="num amount">−{{ a.amount | money: p.currency }}</td>
+                    <td></td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        } @else {
+          <p class="muted small">No payments yet.</p>
+        }
+      </section>
+
+      <section class="card" aria-labelledby="sec-history">
+        <h2 id="sec-history">History</h2>
+        @if (history.value(); as list) {
+          <ol class="timeline">
+            @for (e of list; track $index) {
+              <li>
+                <span class="timeline__when">{{ e.at | date: 'MMM d, y, h:mm a' }}</span>
+                <span>
+                  <span class="material-icons hist-icon" aria-hidden="true">{{ historyIcon[e.kind] }}</span>
+                  <strong>{{ e.title }}</strong>
+                  @if (e.amount) {
+                    <span class="amount"> · {{ e.amount | money: t.currency }}</span>
+                  }
+                  @if (e.byName) {
+                    <span class="muted"> by {{ e.byName }}</span>
+                  }
+                  @if (e.detail) {
+                    <span class="muted"> · {{ e.detail }}</span>
+                  }
+                </span>
+              </li>
+            } @empty {
+              <li class="muted">No history recorded.</li>
+            }
+          </ol>
+        } @else if (history.isLoading()) {
+          <p class="muted small">Loading…</p>
+        }
+      </section>
+    </div>
+
+    <aside class="detail__side">
+      @if (t.creditNotes.length) {
+        <section class="card" aria-labelledby="sec-credits">
+          <h2 id="sec-credits">Credit notes</h2>
+          <ul class="doc-list">
+            @for (n of t.creditNotes; track n.id) {
+              <li>
+                <span>
+                  <span class="mono">{{ n.creditNoteNumber }}</span>
+                  <small class="muted block">{{ n.issueDate | dayjsDate: 'MMM D, YYYY' }} · {{ n.reason }}</small>
+                </span>
+                <span class="amount">−{{ n.total | money: t.currency }}</span>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
+      <section class="card" aria-labelledby="sec-docs">
+        <h2 id="sec-docs">Documents</h2>
+        @if (t.documents.length) {
+          <ul class="doc-list">
+            @for (d of t.documents; track d.id) {
+              <li>
+                <span>
+                  <button type="button" class="btn-link" (click)="download(d)">{{ d.fileName }}</button>
+                  <small class="muted block">{{ docLabel[d.docType] }} · {{ formatBytes(d.sizeBytes) }} · {{ d.createdAt | date: 'MMM d, y' }}</small>
+                </span>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="muted small">No PDFs or attachments yet. PDFs are stored the first time they are downloaded or emailed.</p>
+        }
+      </section>
+    </aside>
+  </div>
+}

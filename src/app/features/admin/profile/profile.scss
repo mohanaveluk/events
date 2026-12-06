@@ -1,0 +1,74 @@
+.page-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+
+  h1 {
+    font-size: 1.6rem;
+    margin: 0;
+  }
+
+  p {
+    margin: 2px 0 0;
+    color: var(--brand-muted);
+    font-size: 0.9rem;
+  }
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--brand-gold), var(--brand-gold-dark));
+  color: #fff;
+  font-weight: 600;
+  font-size: 1.2rem;
+  flex-shrink: 0;
+}
+
+.role-chip {
+  display: inline-block;
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: #fbf6e8;
+  color: var(--brand-gold-dark);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.card {
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 2px 12px rgba(44, 36, 22, 0.06);
+  padding: 24px;
+
+  h2 {
+    font-size: 1.15rem;
+    margin-bottom: 16px;
+  }
+
+  p {
+    color: var(--brand-muted);
+    font-size: 0.92rem;
+    margin: 0 0 16px;
+  }
+
+  &--danger {
+    border-top: 3px solid #e7c3bd;
+  }
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}

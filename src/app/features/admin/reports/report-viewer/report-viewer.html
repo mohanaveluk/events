@@ -1,0 +1,242 @@
+<div class="page-head">
+  <div>
+    <h1>Reports</h1>
+    <p>{{ info()?.description ?? 'Financial reports from the invoices, credit notes and payments recorded here.' }}</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn-ghost" routerLink="/admin/finance">
+      <span class="material-icons" aria-hidden="true">insights</span> Finance dashboard
+    </a>
+    <button type="button" class="btn-ghost" (click)="download('csv')" [disabled]="!!downloading() || !!rangeError() || !result.value()">
+      <span class="material-icons" aria-hidden="true">description</span> {{ downloading() === 'csv' ? 'Preparing…' : 'CSV' }}
+    </button>
+    <button type="button" class="btn-gold" (click)="download('xlsx')" [disabled]="!!downloading() || !!rangeError() || !result.value()">
+      <span class="material-icons" aria-hidden="true">table_view</span> {{ downloading() === 'xlsx' ? 'Preparing…' : 'Download Excel' }}
+    </button>
+  </div>
+</div>
+
+<nav class="report-tabs" aria-label="Reports">
+  @for (r of catalogue.value()?.reports ?? []; track r.name) {
+    <button type="button" [class.is-active]="r.name === name()" [attr.aria-current]="r.name === name() ? 'page' : null" (click)="chooseReport(r.name)">
+      {{ r.title }}
+    </button>
+  }
+  <a routerLink="/admin/taxes/report">Sales tax <span class="material-icons" aria-hidden="true">north_east</span></a>
+</nav>
+
+@if (catalogue.error()) {
+  <div class="table-empty">
+    <span class="material-icons" aria-hidden="true">cloud_off</span>
+    <p>The reports could not be loaded.</p>
+    <button type="button" class="btn-ghost" (click)="catalogue.reload()">Try again</button>
+  </div>
+} @else if (catalogue.value() && !info()) {
+  <div class="table-empty">
+    <span class="material-icons" aria-hidden="true">search_off</span>
+    <p>There is no report called “{{ name() }}”.</p>
+    <a class="btn-ghost" routerLink="/admin/reports/invoices">Open the invoice report</a>
+  </div>
+} @else if (info(); as rep) {
+  <div class="toolbar toolbar--wrap">
+    @if (rep.groupings.length > 1) {
+      <div class="segmented" role="group" aria-label="Layout">
+        @for (g of rep.groupings; track g.id) {
+          <button type="button" [class.is-active]="(result.value()?.groupBy ?? params().groupBy ?? rep.groupings[0].id) === g.id" (click)="set({ groupBy: g.id, sort: null })">
+            {{ g.label }}
+          </button>
+        }
+      </div>
+    }
+  </div>
+
+  <div class="toolbar toolbar--wrap">
+    <div class="segmented" role="group" aria-label="Period">
+      @if (name() === 'outstanding') {
+        <button type="button" [class.is-active]="asOfToday()" (click)="set({ from: null, to: null })">As of today</button>
+      }
+      @for (p of presets; track p.value) {
+        <button type="button" [class.is-active]="activePreset() === p.value" (click)="applyPreset(p.value)">{{ p.label }}</button>
+      }
+    </div>
+    <label class="date-filter">
+      <span>From</span>
+      <input type="date" class="filter" [value]="query().from ?? ''" (change)="set({ from: value($event) })" />
+    </label>
+    <label class="date-filter">
+      <span>to</span>
+      <input type="date" class="filter" [value]="query().to ?? ''" (change)="set({ to: value($event) })" />
+    </label>
+  </div>
+
+  <div class="toolbar toolbar--wrap">
+    @if (uses('search')) {
+      <input
+        type="search"
+        class="filter filter--search"
+        placeholder="Search numbers, names…"
+        aria-label="Search"
+        [value]="searchText()"
+        (input)="onSearch($any($event.target).value)"
+      />
+    }
+    @if (uses('customer')) {
+      <select class="filter" aria-label="Customer" [value]="params().customerId ?? ''" (change)="set({ customerId: value($event) })">
+        <option value="">All customers</option>
+        @for (c of customers.value() ?? []; track c.id) {
+          <option [value]="c.id">{{ c.displayName }}</option>
+        }
+      </select>
+    }
+    @if (uses('status') && rep.statusOptions.length) {
+      <select class="filter" aria-label="Status" [value]="params().status ?? ''" (change)="set({ status: value($event) })">
+        <option value="">{{ name() === 'refunds' ? 'Refunds and reversals' : name() === 'outstanding' ? 'Owed either way' : 'Any status' }}</option>
+        @for (o of rep.statusOptions; track o.value) {
+          <option [value]="o.value">{{ o.label }}</option>
+        }
+      </select>
+    }
+    @if (uses('paymentStatus') && rep.paymentStatusOptions.length) {
+      <select class="filter" aria-label="Payment status" [value]="params().paymentStatus ?? ''" (change)="set({ paymentStatus: value($event) })">
+        <option value="">{{ name() === 'payments' ? 'Received (incl. refunded)' : 'Any payment status' }}</option>
+        @for (o of rep.paymentStatusOptions; track o.value) {
+          <option [value]="o.value">{{ o.label }}</option>
+        }
+      </select>
+    }
+    @if (uses('method')) {
+      <select class="filter" aria-label="Payment method" [value]="params().method ?? ''" (change)="set({ method: value($event) })">
+        <option value="">Any method</option>
+        @for (o of catalogue.value()?.methods ?? []; track o.value) {
+          <option [value]="o.value">{{ o.label }}</option>
+        }
+      </select>
+    }
+    @if (uses('jurisdiction')) {
+      <select class="filter" aria-label="Taxed by" [value]="params().jurisdictionId ?? ''" (change)="set({ jurisdictionId: value($event) })">
+        <option value="">Any jurisdiction</option>
+        @for (j of jurisdictions.value() ?? []; track j.id) {
+          <option [value]="j.id">Taxed by {{ j.name }}</option>
+        }
+      </select>
+    }
+    @if (filtered()) {
+      <button type="button" class="btn-link" (click)="clearFilters()">Clear filters</button>
+    }
+  </div>
+
+  @if (rangeError(); as msg) {
+    <div class="alert alert--error" role="alert"><span class="material-icons" aria-hidden="true">error_outline</span>{{ msg }}</div>
+  }
+
+  @if (result.isLoading() && !result.value()) {
+    <p class="muted">Loading…</p>
+  } @else if (result.error()) {
+    <div class="table-empty">
+      <span class="material-icons" aria-hidden="true">cloud_off</span>
+      <p>The report could not be loaded.</p>
+      <button type="button" class="btn-ghost" (click)="result.reload()">Try again</button>
+    </div>
+  } @else if (result.value(); as r) {
+    <section class="card report" [class.is-stale]="result.isLoading()">
+      <div class="card__head">
+        <h2>
+          {{ r.report.title }}
+          <small class="muted">
+            @if (asOfToday()) {
+              as of {{ r.today | dayjsDate: 'MMM D, YYYY' }}
+            } @else {
+              {{ r.from | dayjsDate: 'MMM D, YYYY' }} – {{ r.to | dayjsDate: 'MMM D, YYYY' }}
+            }
+          </small>
+        </h2>
+        <span class="muted small">{{ r.total }} {{ r.total === 1 ? 'row' : 'rows' }}</span>
+      </div>
+
+      @if (!r.rows.length) {
+        <div class="table-empty">
+          <span class="material-icons" aria-hidden="true">inbox</span>
+          <p>Nothing matches{{ filtered() ? ' these filters' : '' }} in this period.</p>
+        </div>
+      } @else {
+        <div class="scroll-x">
+          <table class="report-table">
+            <caption class="visually-hidden">{{ r.report.title }}, sortable by column</caption>
+            <thead>
+              <tr>
+                @for (c of r.columns; track c.key) {
+                  <th scope="col" [class.num]="isNumeric(c)" [attr.aria-sort]="sortState(c)">
+                    @if (c.sortable !== false) {
+                      <button type="button" class="sort" (click)="sortBy(c)">
+                        {{ c.header }}
+                        <span class="material-icons" aria-hidden="true">
+                          {{ sortState(c) === 'ascending' ? 'arrow_upward' : sortState(c) === 'descending' ? 'arrow_downward' : 'unfold_more' }}
+                        </span>
+                      </button>
+                    } @else {
+                      {{ c.header }}
+                    }
+                  </th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of r.rows; track $index) {
+                <tr>
+                  @for (c of r.columns; track c.key) {
+                    <td [class.num]="isNumeric(c)" [class.neg]="negative(c, row)">
+                      @if (tone(c, row); as t) {
+                        <span [class]="'badge badge--' + t">{{ text(c, row) }}</span>
+                      } @else if (link(c, row); as l) {
+                        <a [routerLink]="l">{{ text(c, row) }}</a>
+                      } @else if (isDate(c, row)) {
+                        {{ raw(c, row) | dayjsDate: 'MMM D, YYYY' }}
+                      } @else {
+                        {{ text(c, row) }}
+                      }
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+            @if (hasTotals()) {
+              <tfoot>
+                <tr>
+                  @for (c of r.columns; track c.key; let first = $first) {
+                    <td [class.num]="isNumeric(c)">
+                      @if (first) {
+                        Total{{ r.total > r.rows.length ? ' (all ' + r.total + ' rows)' : '' }}
+                      } @else {
+                        {{ totalText(c) }}
+                      }
+                    </td>
+                  }
+                </tr>
+              </tfoot>
+            }
+          </table>
+        </div>
+
+        @if (r.total > 25) {
+          <div class="pager">
+            <label class="date-filter">
+              <span>Rows per page</span>
+              <select class="filter" [value]="r.pageSize" (change)="set({ pageSize: value($event) })">
+                @for (s of pageSizes; track s) {
+                  <option [value]="s">{{ s }}</option>
+                }
+              </select>
+            </label>
+            <span class="muted small">Page {{ r.page }} of {{ pages() }}</span>
+            <button type="button" class="btn-ghost" [disabled]="r.page <= 1" (click)="set({ page: r.page - 1 })" aria-label="Previous page">
+              <span class="material-icons" aria-hidden="true">chevron_left</span>
+            </button>
+            <button type="button" class="btn-ghost" [disabled]="r.page >= pages()" (click)="set({ page: r.page + 1 })" aria-label="Next page">
+              <span class="material-icons" aria-hidden="true">chevron_right</span>
+            </button>
+          </div>
+        }
+      }
+    </section>
+  }
+}

@@ -54,15 +54,32 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin-top: 20px;
+  margin: 16px -6px 14px 0;
+  padding-right: 6px;
   flex: 1;
+  // The sidebar is one screen tall: the menu scrolls inside it rather than spilling past it.
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+
+.admin__nav::-webkit-scrollbar {
+  width: 6px;
+}
+
+.admin__nav::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 3px;
 }
 
 .admin__nav a {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 12px;
-  padding: 12px 14px;
+  padding: 10px 14px;
   border-radius: 10px;
   color: #cfc6b2;
   font-size: 0.95rem;
@@ -116,12 +133,75 @@
   color: var(--brand-ink);
 }
 
-.admin__topbar-user {
+.admin__nav-heading {
+  padding: 14px 14px 4px;
+  font-size: 0.7rem;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: rgba(233, 226, 210, 0.5);
+}
+
+.admin__user {
   margin-left: auto;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  color: var(--brand-gold-dark);
+  gap: 10px;
+  padding: 4px 8px 4px 4px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--brand-ink);
+  text-align: left;
+
+  &:hover,
+  &:focus-visible {
+    border-color: rgba(200, 167, 78, 0.4);
+    background: #fbf8f0;
+  }
+}
+
+.admin__avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--brand-gold), var(--brand-gold-dark));
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.admin__user-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+
+  strong {
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+
+  small {
+    font-size: 0.72rem;
+    color: var(--brand-gold-dark);
+  }
+}
+
+.menu-icon {
+  font-size: 20px;
+  vertical-align: middle;
+  margin-right: 10px;
+  color: var(--brand-muted);
+}
+
+@media (max-width: 600px) {
+  .admin__user-text,
+  .admin__topbar-title {
+    display: none;
+  }
 }
 
 .admin__burger {

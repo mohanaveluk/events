@@ -1,0 +1,265 @@
+<div class="page-head">
+  <div>
+    <h1>Tax jurisdictions and rates</h1>
+    <p>
+      Every active jurisdiction is charged on every invoice. Each rate applies to the tax categories you tick, from its start
+      date until its end date. To change a rate, end it and add the new one from the next day: issued invoices keep what they
+      were charged.
+    </p>
+  </div>
+  <div class="page-head__actions">
+    <button type="button" class="btn-gold" (click)="addJurisdiction()" [disabled]="editor() !== null">
+      <span class="material-icons" aria-hidden="true">add</span> Add jurisdiction
+    </button>
+  </div>
+</div>
+
+<ng-template #jurisdictionEditor>
+  <form class="card editor" [formGroup]="jForm" (ngSubmit)="saveJurisdiction()" novalidate aria-labelledby="j-editor-title">
+    <h2 id="j-editor-title">{{ addingJurisdiction() ? 'New jurisdiction' : 'Edit jurisdiction' }}</h2>
+    @if (error(); as message) {
+      <div class="alert alert--error" role="alert">
+        <span class="material-icons" aria-hidden="true">error_outline</span>{{ message }}
+      </div>
+    }
+    <div class="form-grid form-grid--3">
+      <div class="field">
+        <label for="j-name">Name <span class="req">*</span></label>
+        <input id="j-name" formControlName="name" placeholder="e.g. State of Texas" />
+        @if (jForm.controls.name.touched && jForm.controls.name.invalid) {
+          <small class="err">{{ jForm.controls.name.errors?.['server'] ?? 'Name is required.' }}</small>
+        }
+      </div>
+      <div class="field">
+        <label for="j-level">Level <span class="req">*</span></label>
+        <select id="j-level" formControlName="level">
+          @for (l of levels; track l.value) {
+            <option [value]="l.value">{{ l.label }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="j-order">Order</label>
+        <input id="j-order" type="number" formControlName="sortOrder" />
+        <small class="hint">Order of the taxes on invoices.</small>
+      </div>
+      <div class="field">
+        <label for="j-state">State</label>
+        <input id="j-state" formControlName="state" />
+      </div>
+      <div class="field">
+        <label for="j-county">County</label>
+        <input id="j-county" formControlName="county" />
+      </div>
+      <div class="field">
+        <label for="j-city">City</label>
+        <input id="j-city" formControlName="city" />
+      </div>
+    </div>
+    <div class="editor__actions">
+      <button type="button" class="btn-ghost" (click)="cancel()">Cancel</button>
+      <button type="submit" class="btn-gold" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save' }}</button>
+    </div>
+  </form>
+</ng-template>
+
+<ng-template #rateEditor>
+  <form class="rate-editor" [formGroup]="rForm" (ngSubmit)="saveRate()" novalidate aria-labelledby="r-editor-title">
+    <h3 id="r-editor-title">{{ addingRate() ? 'New rate' : 'Edit rate' }}</h3>
+    @if (error(); as message) {
+      <div class="alert alert--error" role="alert">
+        <span class="material-icons" aria-hidden="true">error_outline</span>{{ message }}
+      </div>
+    }
+    <div class="rate-editor__grid">
+      <div class="field">
+        <label for="r-name">Name on invoices <span class="req">*</span></label>
+        <input id="r-name" formControlName="name" placeholder="e.g. Texas state sales tax" />
+        @if (rForm.controls.name.touched && rForm.controls.name.invalid) {
+          <small class="err">{{ rForm.controls.name.errors?.['server'] ?? 'Name is required.' }}</small>
+        }
+      </div>
+      <div class="field">
+        <label for="r-percent">Rate <span class="req">*</span></label>
+        <div class="input-suffix">
+          <input id="r-percent" inputmode="decimal" formControlName="ratePercent" placeholder="6.25" />
+          <span aria-hidden="true">%</span>
+        </div>
+        @if (rForm.controls.ratePercent.touched && rForm.controls.ratePercent.invalid) {
+          <small class="err">{{ rForm.controls.ratePercent.errors?.['server'] ?? 'A percentage from 0 to 100, up to 4 decimals.' }}</small>
+        }
+      </div>
+      <div class="field">
+        <label for="r-from">Starts <span class="req">*</span></label>
+        <input id="r-from" type="date" formControlName="effectiveFrom" />
+        @if (rForm.controls.effectiveFrom.touched && rForm.controls.effectiveFrom.invalid) {
+          <small class="err">{{ rForm.controls.effectiveFrom.errors?.['server'] ?? 'Start date is required.' }}</small>
+        }
+      </div>
+      <div class="field">
+        <label for="r-to">Ends</label>
+        <input id="r-to" type="date" formControlName="effectiveTo" [min]="rForm.controls.effectiveFrom.value" />
+        @if (rForm.controls.effectiveTo.errors?.['server']; as msg) {
+          <small class="err">{{ msg }}</small>
+        } @else {
+          <small class="hint">Last day it applies. Empty: no end.</small>
+        }
+      </div>
+    </div>
+    <fieldset class="cat-picks">
+      <legend>Charged on <span class="req">*</span></legend>
+      @for (c of categoryChoices(); track c.id) {
+        <label class="check">
+          <input
+            type="checkbox"
+            [checked]="rForm.controls.taxCategoryIds.value.includes(c.id)"
+            (change)="toggleCategory(c.id, $any($event.target).checked)"
+          />
+          <span><span class="mono">{{ c.code }}</span> {{ c.name }}</span>
+        </label>
+      }
+      @if (rForm.controls.taxCategoryIds.touched && rForm.controls.taxCategoryIds.invalid) {
+        <small class="err">{{ rForm.controls.taxCategoryIds.errors?.['server'] ?? 'Tick at least one tax category.' }}</small>
+      }
+    </fieldset>
+    <div class="editor__actions">
+      <button type="button" class="btn-ghost" (click)="cancel()">Cancel</button>
+      <button type="submit" class="btn-gold" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save rate' }}</button>
+    </div>
+  </form>
+</ng-template>
+
+@if (addingJurisdiction()) {
+  <ng-container [ngTemplateOutlet]="jurisdictionEditor" />
+}
+
+@if (loading() && !jurisdictions.value()) {
+  <p class="muted">Loading…</p>
+} @else if (failed()) {
+  <div class="table-empty">
+    <p>Tax settings could not be loaded.</p>
+    <button type="button" class="btn-ghost" (click)="jurisdictions.reload(); rates.reload(); categories.reload()">Try again</button>
+  </div>
+} @else {
+  <section class="card" aria-labelledby="combined-title">
+    <h2 id="combined-title">Charged today</h2>
+    <p class="card__sub">The total rate a line of each tax category is charged on an invoice dated {{ today | dayjsDate: 'MMM D, YYYY' }}.</p>
+    <ul class="combined">
+      @for (c of combined(); track c.category.id) {
+        <li [class.is-zero]="c.total === '0'">
+          <span class="mono">{{ c.category.code }}</span>
+          <span class="combined__name">{{ c.category.name }}</span>
+          <strong>{{ c.total }}%</strong>
+          <small class="muted">
+            @for (p of c.parts; track $index) {
+              {{ p.jurisdiction }} {{ percentLabel(p.percent) }}@if (!$last) {<span> + </span>}
+            } @empty {
+              Not taxed
+            }
+          </small>
+        </li>
+      }
+    </ul>
+  </section>
+
+  <div class="list-head">
+    <label class="check">
+      <input type="checkbox" [checked]="showAll()" (change)="showAll.set($any($event.target).checked)" />
+      <span>Show ended and inactive ({{ hiddenCount() }})</span>
+    </label>
+  </div>
+
+  @for (g of groups(); track g.jurisdiction.id) {
+    @if (isEditingJurisdiction(g.jurisdiction)) {
+      <ng-container [ngTemplateOutlet]="jurisdictionEditor" />
+    } @else {
+      <section class="card jur" [class.is-off]="!g.jurisdiction.isActive" [attr.aria-label]="g.jurisdiction.name">
+        <div class="jur__head">
+          <div>
+            <h2>
+              {{ g.jurisdiction.name }}
+              <span class="chip">{{ levelLabel[g.jurisdiction.level] }}</span>
+              @if (!g.jurisdiction.isActive) {
+                <span class="status status--off">Inactive</span>
+              }
+            </h2>
+            @if (locationOf(g.jurisdiction); as where) {
+              <small class="muted">{{ where }}</small>
+            }
+          </div>
+          <div class="jur__actions">
+            <button type="button" class="text-btn" (click)="addRate(g.jurisdiction)" [disabled]="editor() !== null">Add rate</button>
+            <button type="button" class="text-btn" (click)="editJurisdiction(g.jurisdiction)" [disabled]="editor() !== null">Edit</button>
+            <button type="button" class="text-btn" (click)="toggleJurisdiction(g.jurisdiction)">
+              {{ g.jurisdiction.isActive ? 'Deactivate' : 'Activate' }}
+            </button>
+            @if (g.jurisdiction.rateCount === 0) {
+              <button type="button" class="text-btn text-btn--danger" (click)="removeJurisdiction(g.jurisdiction)">Delete</button>
+            }
+          </div>
+        </div>
+
+        @if (g.rates.length) {
+          <div class="scroll-x">
+          <table class="rates">
+            <thead>
+              <tr>
+                <th>Rate</th>
+                <th class="num">%</th>
+                <th>Applies</th>
+                <th>Charged on</th>
+                <th>Status</th>
+                <th class="col-actions"><span class="visually-hidden">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (x of g.rates; track x.rate.id) {
+                @if (isEditingRate(x.rate)) {
+                  <tr class="rates__editing">
+                    <td colspan="6"><ng-container [ngTemplateOutlet]="rateEditor" /></td>
+                  </tr>
+                } @else {
+                  <tr [class.is-off]="x.state === 'ENDED' || x.state === 'INACTIVE'">
+                    <td><strong>{{ x.rate.name }}</strong></td>
+                    <td class="num mono">{{ percentLabel(x.rate.ratePercent) }}</td>
+                    <td class="nowrap">
+                      {{ x.rate.effectiveFrom | dayjsDate: 'MMM D, YYYY' }} –
+                      {{ x.rate.effectiveTo ? (x.rate.effectiveTo | dayjsDate: 'MMM D, YYYY') : 'no end' }}
+                    </td>
+                    <td>
+                      @for (c of x.rate.taxCategories; track c.id) {
+                        <span class="chip chip--small" [title]="c.name">{{ c.code }}</span>
+                      }
+                    </td>
+                    <td>
+                      <span class="status" [class.status--off]="x.state !== 'CURRENT'" [class.status--soon]="x.state === 'SCHEDULED'">
+                        {{ stateLabel[x.state] }}
+                      </span>
+                    </td>
+                    <td class="col-actions nowrap">
+                      <button type="button" class="text-btn" (click)="editRate(g.jurisdiction, x.rate)" [disabled]="editor() !== null">Edit</button>
+                      <button type="button" class="text-btn" (click)="toggleRate(x.rate)">{{ x.rate.isActive ? 'Deactivate' : 'Activate' }}</button>
+                      <button type="button" class="text-btn text-btn--danger" (click)="removeRate(x.rate)">Delete</button>
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+          </div>
+        } @else if (!isAddingRateTo(g.jurisdiction)) {
+          <p class="muted small">No rates {{ showAll() ? '' : 'in effect or scheduled' }} yet. Nothing is charged for this jurisdiction.</p>
+        }
+
+        @if (isAddingRateTo(g.jurisdiction)) {
+          <ng-container [ngTemplateOutlet]="rateEditor" />
+        }
+      </section>
+    }
+  } @empty {
+    <div class="table-empty">
+      <span class="material-icons" aria-hidden="true">account_balance</span>
+      <p>No jurisdictions yet. Add the state, county or city that charges sales tax where you do business.</p>
+    </div>
+  }
+}

@@ -1,15 +1,39 @@
 import { Routes } from '@angular/router';
 
 import { MainLayoutComponent } from './layouts/main-layout/main-layout';
-import { adminGuard } from './core/guards/admin.guard';
+import { authGuard, guestGuard } from './core/guards/auth.guards';
 
 export const routes: Routes = [
-  // Admin area (declared first so /admin isn't captured by the public
-  // :categorySlug wildcard child below).
+  // Back office and sign-in pages are declared first so they aren't captured by the
+  // public :categorySlug wildcard child below.
   {
     path: 'admin',
-    canActivate: [adminGuard],
+    canActivate: [authGuard],
     loadChildren: () => import('./features/admin/admin.routes'),
+  },
+  {
+    path: 'login',
+    title: 'Sign in · Palmo Events',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./features/auth/login/login').then((m) => m.LoginComponent),
+  },
+  {
+    path: 'register',
+    title: 'Request access · Palmo Events',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./features/auth/register/register').then((m) => m.RegisterComponent),
+  },
+  {
+    path: 'forgot-password',
+    title: 'Forgot password · Palmo Events',
+    loadComponent: () =>
+      import('./features/auth/forgot-password/forgot-password').then((m) => m.ForgotPasswordComponent),
+  },
+  {
+    path: 'reset-password',
+    title: 'Reset password · Palmo Events',
+    loadComponent: () =>
+      import('./features/auth/reset-password/reset-password').then((m) => m.ResetPasswordComponent),
   },
 
   // Public site

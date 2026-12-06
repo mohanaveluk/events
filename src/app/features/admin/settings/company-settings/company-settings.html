@@ -1,0 +1,233 @@
+<div class="page-head">
+  <div>
+    <h1>Company settings</h1>
+    <p>Your business details and invoice defaults. They appear in the "From" block and footer of every new invoice.</p>
+  </div>
+</div>
+
+@if (loading()) {
+  <p class="muted">Loading…</p>
+} @else {
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @if (error(); as message) {
+      <div class="alert alert--error" role="alert">
+        <span class="material-icons" aria-hidden="true">error_outline</span>{{ message }}
+      </div>
+    }
+
+    <section class="card" aria-labelledby="sec-business">
+      <h2 id="sec-business">Business</h2>
+      <p class="card__sub">How your company is named on invoices and receipts.</p>
+      <div class="form-grid">
+        <div class="field">
+          <label for="companyName">Company name <span class="req">*</span></label>
+          <input id="companyName" formControlName="companyName" autocomplete="organization" />
+          @if (form.controls.companyName.touched && form.controls.companyName.invalid) {
+            <small class="err">Company name is required.</small>
+          }
+        </div>
+        <div class="field">
+          <label for="legalName">Legal name</label>
+          <input id="legalName" formControlName="legalName" placeholder="e.g. Palmo Events LLC" />
+        </div>
+        <div class="field">
+          <label for="taxIdentifier">Tax ID</label>
+          <input id="taxIdentifier" formControlName="taxIdentifier" />
+          <small class="hint">EIN or sales-tax permit number.</small>
+        </div>
+        <div class="field">
+          <label for="registrationInfo">Business registration</label>
+          <input id="registrationInfo" formControlName="registrationInfo" />
+        </div>
+        <div class="field span-2">
+          <label for="logoUrl">Logo URL</label>
+          <div class="logo-row">
+            <div class="logo-preview">
+              @if (form.controls.logoUrl.value && form.controls.logoUrl.valid) {
+                <img [src]="form.controls.logoUrl.value" alt="Logo preview" />
+              } @else {
+                <span class="material-icons" aria-hidden="true">image</span>
+              }
+            </div>
+            <input id="logoUrl" type="url" formControlName="logoUrl" placeholder="https://…" />
+          </div>
+          @if (form.controls.logoUrl.touched && form.controls.logoUrl.invalid) {
+            <small class="err">{{ form.controls.logoUrl.errors?.['server'] ?? 'Enter a link starting with https://' }}</small>
+          } @else {
+            <small class="hint">Logo upload arrives with document storage; for now paste a link to the image.</small>
+          }
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="sec-contact">
+      <h2 id="sec-contact">Address and contact</h2>
+      <p class="card__sub">Printed under your name on invoices.</p>
+      <div class="form-grid">
+        <div class="field span-2">
+          <label for="addressLine1">Address line 1</label>
+          <input id="addressLine1" formControlName="addressLine1" autocomplete="address-line1" />
+        </div>
+        <div class="field span-2">
+          <label for="addressLine2">Address line 2</label>
+          <input id="addressLine2" formControlName="addressLine2" autocomplete="address-line2" />
+        </div>
+      </div>
+      <div class="form-grid form-grid--3 gap-top">
+        <div class="field">
+          <label for="city">City</label>
+          <input id="city" formControlName="city" autocomplete="address-level2" />
+        </div>
+        <div class="field">
+          <label for="state">State</label>
+          <input id="state" formControlName="state" autocomplete="address-level1" />
+        </div>
+        <div class="field">
+          <label for="postalCode">ZIP code</label>
+          <input id="postalCode" formControlName="postalCode" autocomplete="postal-code" />
+        </div>
+        <div class="field">
+          <label for="country">Country <span class="req">*</span></label>
+          <input id="country" formControlName="country" autocomplete="country-name" />
+        </div>
+        <div class="field">
+          <label for="phone">Phone</label>
+          <input id="phone" type="tel" formControlName="phone" autocomplete="tel" />
+          @if (form.controls.phone.touched && form.controls.phone.invalid) {
+            <small class="err">Enter a valid phone number.</small>
+          }
+        </div>
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" type="email" formControlName="email" autocomplete="email" />
+          @if (form.controls.email.touched && form.controls.email.invalid) {
+            <small class="err">Enter a valid email address.</small>
+          }
+        </div>
+        <div class="field">
+          <label for="website">Website</label>
+          <input id="website" formControlName="website" placeholder="palmoevents.com" />
+          @if (form.controls.website.touched && form.controls.website.invalid) {
+            <small class="err">{{ form.controls.website.errors?.['server'] ?? 'Enter a valid web address.' }}</small>
+          }
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="sec-invoicing">
+      <h2 id="sec-invoicing">Invoicing</h2>
+      <p class="card__sub">Numbering, currency and calculation rules for new invoices. Issued invoices are never renumbered or recalculated.</p>
+      <div class="form-grid form-grid--3">
+        <div class="field">
+          <label for="invoicePrefix">Invoice number prefix <span class="req">*</span></label>
+          <input id="invoicePrefix" class="upper" formControlName="invoicePrefix" />
+          @if (form.controls.invoicePrefix.touched && form.controls.invoicePrefix.invalid) {
+            <small class="err">1–20 letters or digits.</small>
+          }
+        </div>
+        <div class="field">
+          <label for="invoiceNumberPadding">Counter digits</label>
+          <input id="invoiceNumberPadding" type="number" min="3" max="10" formControlName="invoiceNumberPadding" />
+        </div>
+        <div class="field">
+          <span class="label">Next invoices look like</span>
+          <output class="number-preview mono" for="invoicePrefix invoiceNumberPadding">{{ invoiceNumberPreview() }}</output>
+          <small class="hint">The counter restarts each year. Numbers are assigned when an invoice is issued.</small>
+        </div>
+
+        <div class="field">
+          <label for="currency">Currency <span class="req">*</span></label>
+          <input id="currency" class="upper" formControlName="currency" maxlength="3" />
+          @if (form.controls.currency.touched && form.controls.currency.invalid) {
+            <small class="err">{{ form.controls.currency.errors?.['server'] ?? 'Three-letter code, e.g. USD.' }}</small>
+          }
+        </div>
+        <div class="field">
+          <label for="timezone">Business time zone <span class="req">*</span></label>
+          <select id="timezone" formControlName="timezone">
+            @for (z of timezones; track z) {
+              <option [value]="z">{{ z }}</option>
+            }
+          </select>
+          <small class="hint">Decides which day an invoice or payment falls on.</small>
+        </div>
+        <div class="field">
+          <label for="defaultPaymentTermsDays">Default payment terms (days)</label>
+          <input id="defaultPaymentTermsDays" type="number" min="0" max="365" formControlName="defaultPaymentTermsDays" />
+          <small class="hint">0 = due on receipt.</small>
+        </div>
+
+        <div class="field">
+          <label for="roundingMode">Rounding</label>
+          <select id="roundingMode" formControlName="roundingMode">
+            <option value="HALF_UP">Half up (0.125 → 0.13)</option>
+            <option value="HALF_EVEN">Half even / banker's (0.125 → 0.12)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="taxRoundingLevel">Round sales tax</label>
+          <select id="taxRoundingLevel" formControlName="taxRoundingLevel">
+            <option value="LINE">On each line</option>
+            <option value="INVOICE">Once per invoice</option>
+          </select>
+          <small class="hint">Check which your state expects; most point-of-sale systems round per line.</small>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="sec-footer">
+      <h2 id="sec-footer">Invoice footer</h2>
+      <p class="card__sub">Default text printed at the bottom of invoices. Each invoice gets a copy, so later edits don't change issued invoices.</p>
+      <div class="form-grid">
+        <div class="field">
+          <label for="paymentInstructions">Payment instructions</label>
+          <textarea id="paymentInstructions" rows="4" formControlName="paymentInstructions" placeholder="e.g. Pay by Zelle to payments@…, or by check payable to Palmo Events."></textarea>
+        </div>
+        <div class="field">
+          <label for="bankDetails">Bank transfer details</label>
+          <textarea id="bankDetails" rows="4" formControlName="bankDetails"></textarea>
+          <small class="hint">Hidden in the audit log.</small>
+        </div>
+        <div class="field span-2">
+          <label for="acceptedPaymentMethods">Accepted payment methods</label>
+          <input id="acceptedPaymentMethods" formControlName="acceptedPaymentMethods" placeholder="Zelle, Check, Cash, Card" />
+        </div>
+        <div class="field span-2">
+          <label for="termsAndConditions">Terms and conditions</label>
+          <textarea id="termsAndConditions" rows="5" formControlName="termsAndConditions"></textarea>
+        </div>
+        <div class="field">
+          <label for="cancellationPolicy">Cancellation policy</label>
+          <textarea id="cancellationPolicy" rows="4" formControlName="cancellationPolicy"></textarea>
+        </div>
+        <div class="field">
+          <label for="refundPolicy">Refund policy</label>
+          <textarea id="refundPolicy" rows="4" formControlName="refundPolicy"></textarea>
+        </div>
+        <div class="field span-2">
+          <label for="invoiceFooterNotes">Additional notes</label>
+          <textarea id="invoiceFooterNotes" rows="2" formControlName="invoiceFooterNotes" placeholder="e.g. Thank you for celebrating with Palmo Events!"></textarea>
+        </div>
+        <div class="field span-2">
+          <label class="check">
+            <input type="checkbox" formControlName="showSignatureSection" />
+            <span>
+              Include a customer signature section
+              <small>Adds "Customer acknowledgement" lines for a signature and date.</small>
+            </span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <div class="form-actions">
+      @if (saved(); as s) {
+        <span class="muted saved-at">Last saved {{ s.updatedAt | date: 'MMM d, y, h:mm a' }}</span>
+      }
+      <button type="button" class="btn-ghost" (click)="discard()" [disabled]="form.pristine || saving()">Discard changes</button>
+      <button type="submit" class="btn-gold" [disabled]="saving() || form.pristine">
+        {{ saving() ? 'Saving…' : 'Save settings' }}
+      </button>
+    </div>
+  </form>
+}

@@ -1,0 +1,214 @@
+<div class="page-head">
+  <div>
+    <a class="back-link" [routerLink]="isEdit() ? ['/admin/customers', id()] : '/admin/customers'">
+      <span class="material-icons" aria-hidden="true">arrow_back</span>
+      {{ isEdit() ? 'Back to customer' : 'Customers' }}
+    </a>
+    <h1>{{ isEdit() ? 'Edit ' + (customer()?.displayName ?? 'customer') : 'New customer' }}</h1>
+    @if (customer(); as c) {
+      <p><span class="mono">{{ c.customerCode }}</span></p>
+    } @else if (!isEdit()) {
+      <p>A customer code (CUST-…) is assigned when you save.</p>
+    }
+  </div>
+</div>
+
+@if (loading()) {
+  <p class="muted">Loading…</p>
+} @else {
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @if (error(); as message) {
+      <div class="alert alert--error" role="alert">
+        <span class="material-icons" aria-hidden="true">error_outline</span>{{ message }}
+      </div>
+    }
+
+    <section class="card" aria-labelledby="sec-who">
+      <h2 id="sec-who">Customer</h2>
+      <p class="card__sub">Is this a person or a business?</p>
+
+      <div class="segmented segmented--spaced" role="radiogroup" aria-label="Customer type">
+        <button
+          type="button"
+          role="radio"
+          [class.is-active]="type() === 'INDIVIDUAL'"
+          [attr.aria-checked]="type() === 'INDIVIDUAL'"
+          (click)="setType('INDIVIDUAL')"
+        >
+          <span class="material-icons" aria-hidden="true">person</span> Individual
+        </button>
+        <button
+          type="button"
+          role="radio"
+          [class.is-active]="type() === 'BUSINESS'"
+          [attr.aria-checked]="type() === 'BUSINESS'"
+          (click)="setType('BUSINESS')"
+        >
+          <span class="material-icons" aria-hidden="true">business</span> Business
+        </button>
+      </div>
+
+      <div class="form-grid">
+        @if (type() === 'BUSINESS') {
+          <div class="field span-2">
+            <label for="businessName">Business name <span class="req">*</span></label>
+            <input id="businessName" formControlName="businessName" autocomplete="organization" />
+            @if (groupError('businessNameRequired', 'businessName')) {
+              <small class="err">Business name is required.</small>
+            }
+            @if (form.controls.businessName.errors?.['server']; as msg) {
+              <small class="err">{{ msg }}</small>
+            }
+          </div>
+        }
+        <div class="field">
+          <label for="firstName">
+            {{ type() === 'BUSINESS' ? 'Contact first name' : 'First name' }}
+            @if (type() === 'INDIVIDUAL') {
+              <span class="req">*</span>
+            }
+          </label>
+          <input id="firstName" formControlName="firstName" autocomplete="given-name" />
+          @if (groupError('firstNameRequired', 'firstName')) {
+            <small class="err">First name is required.</small>
+          }
+          @if (form.controls.firstName.errors?.['server']; as msg) {
+            <small class="err">{{ msg }}</small>
+          }
+        </div>
+        <div class="field">
+          <label for="lastName">
+            {{ type() === 'BUSINESS' ? 'Contact last name' : 'Last name' }}
+            @if (type() === 'INDIVIDUAL') {
+              <span class="req">*</span>
+            }
+          </label>
+          <input id="lastName" formControlName="lastName" autocomplete="family-name" />
+          @if (groupError('lastNameRequired', 'lastName')) {
+            <small class="err">Last name is required.</small>
+          }
+          @if (form.controls.lastName.errors?.['server']; as msg) {
+            <small class="err">{{ msg }}</small>
+          }
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="sec-contact">
+      <h2 id="sec-contact">Contact</h2>
+      <p class="card__sub">An email address or a phone number is required. Invoices are emailed to this address.</p>
+      <div class="form-grid form-grid--3">
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" type="email" formControlName="email" autocomplete="email" />
+          @if (form.controls.email.touched && form.controls.email.hasError('email')) {
+            <small class="err">Enter a valid email address.</small>
+          }
+          @if (groupError('contactRequired', 'email')) {
+            <small class="err">Enter an email address or a phone number.</small>
+          }
+          @if (form.controls.email.errors?.['server']; as msg) {
+            <small class="err">{{ msg }}</small>
+          }
+        </div>
+        <div class="field">
+          <label for="phoneNumber">Phone</label>
+          <input id="phoneNumber" type="tel" formControlName="phoneNumber" autocomplete="tel" />
+          @if (form.controls.phoneNumber.touched && form.controls.phoneNumber.hasError('pattern')) {
+            <small class="err">Enter a valid phone number.</small>
+          }
+        </div>
+        <div class="field">
+          <label for="alternatePhone">Alternate phone</label>
+          <input id="alternatePhone" type="tel" formControlName="alternatePhone" />
+          @if (form.controls.alternatePhone.touched && form.controls.alternatePhone.hasError('pattern')) {
+            <small class="err">Enter a valid phone number.</small>
+          }
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="sec-address">
+      <h2 id="sec-address">Billing address</h2>
+      <p class="card__sub">Printed in the "Bill to" block of invoices.</p>
+      <div class="form-grid">
+        <div class="field span-2">
+          <label for="line1">Address line 1</label>
+          <input id="line1" formControlName="billingAddressLine1" autocomplete="address-line1" />
+        </div>
+        <div class="field span-2">
+          <label for="line2">Address line 2</label>
+          <input id="line2" formControlName="billingAddressLine2" autocomplete="address-line2" />
+        </div>
+      </div>
+      <div class="form-grid form-grid--3 gap-top">
+        <div class="field">
+          <label for="city">City</label>
+          <input id="city" formControlName="city" autocomplete="address-level2" />
+        </div>
+        <div class="field">
+          <label for="state">State</label>
+          <input id="state" formControlName="state" autocomplete="address-level1" />
+        </div>
+        <div class="field">
+          <label for="postalCode">ZIP / postal code</label>
+          <input id="postalCode" formControlName="postalCode" autocomplete="postal-code" />
+        </div>
+        <div class="field">
+          <label for="country">Country <span class="req">*</span></label>
+          <input id="country" formControlName="country" autocomplete="country-name" />
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="sec-tax">
+      <h2 id="sec-tax">Tax</h2>
+      <p class="card__sub">Tax-exempt customers are not charged sales tax on their invoices.</p>
+      <div class="form-grid">
+        <div class="field">
+          <label for="taxIdentifier">Tax ID (optional)</label>
+          <input id="taxIdentifier" formControlName="taxIdentifier" />
+          <small class="hint">EIN or other business tax number.</small>
+        </div>
+        <div class="field">
+          <span>&nbsp;</span>
+          <label class="check">
+            <input type="checkbox" formControlName="isTaxExempt" />
+            <span>
+              Tax exempt
+              <small>For example a non-profit or a reseller with a certificate.</small>
+            </span>
+          </label>
+        </div>
+        @if (exempt()) {
+          <div class="field">
+            <label for="taxExemptNumber">Exemption certificate number <span class="req">*</span></label>
+            <input id="taxExemptNumber" formControlName="taxExemptNumber" />
+            @if (groupError('exemptNumberRequired', 'taxExemptNumber')) {
+              <small class="err">Required for a tax-exempt customer.</small>
+            }
+            @if (form.controls.taxExemptNumber.errors?.['server']; as msg) {
+              <small class="err">{{ msg }}</small>
+            }
+          </div>
+        }
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="sec-notes">
+      <h2 id="sec-notes">Notes</h2>
+      <p class="card__sub">Internal only; never printed on invoices.</p>
+      <div class="field">
+        <label for="notes" class="visually-hidden">Notes</label>
+        <textarea id="notes" rows="4" formControlName="notes"></textarea>
+      </div>
+    </section>
+
+    <div class="form-actions">
+      <a class="btn-ghost" [routerLink]="isEdit() ? ['/admin/customers', id()] : '/admin/customers'">Cancel</a>
+      <button type="submit" class="btn-gold" [disabled]="saving() || (isEdit() && form.pristine)">
+        {{ saving() ? 'Saving…' : isEdit() ? 'Save changes' : 'Create customer' }}
+      </button>
+    </div>
+  </form>
+}

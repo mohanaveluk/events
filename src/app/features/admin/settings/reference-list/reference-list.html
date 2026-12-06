@@ -1,0 +1,120 @@
+<div class="page-head">
+  <div>
+    @if (kind() === 'product-categories') {
+      <a class="back-link" routerLink="/admin/products">
+        <span class="material-icons" aria-hidden="true">arrow_back</span> Products and services
+      </a>
+    }
+    <h1>{{ config().title }}</h1>
+    <p>{{ config().intro }}</p>
+  </div>
+  @if (editing() === null) {
+    <button type="button" class="btn-gold" (click)="startAdd()">
+      <span class="material-icons" aria-hidden="true">add</span> Add {{ config().singular }}
+    </button>
+  }
+</div>
+
+@if (editing() !== null) {
+  <section class="card editor" aria-labelledby="editor-title">
+    <h2 id="editor-title">{{ editing() === 'new' ? 'New ' + config().singular : 'Edit ' + config().singular }}</h2>
+    <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+      @if (error(); as message) {
+        <div class="alert alert--error" role="alert">
+          <span class="material-icons" aria-hidden="true">error_outline</span>{{ message }}
+        </div>
+      }
+      <div class="editor__grid" [class.editor__grid--code]="config().hasCode">
+        @if (config().hasCode) {
+          <div class="field">
+            <label for="ref-code">Code <span class="req">*</span></label>
+            <input id="ref-code" class="mono upper" formControlName="code" placeholder="e.g. FOOD_BEV" />
+            @if (form.controls.code.touched && form.controls.code.invalid) {
+              <small class="err">{{ form.controls.code.errors?.['server'] ?? 'Letters, digits and _, starting with a letter.' }}</small>
+            } @else {
+              <small class="hint">{{ form.controls.code.disabled ? 'Codes cannot change.' : 'Cannot be changed later.' }}</small>
+            }
+          </div>
+        }
+        <div class="field">
+          <label for="ref-name">Name <span class="req">*</span></label>
+          <input id="ref-name" formControlName="name" />
+          @if (form.controls.name.touched && form.controls.name.invalid) {
+            <small class="err">{{ form.controls.name.errors?.['server'] ?? 'Name is required.' }}</small>
+          }
+        </div>
+        <div class="field">
+          <label for="ref-description">Description</label>
+          <input id="ref-description" formControlName="description" />
+        </div>
+        <div class="field">
+          <label for="ref-order">Order</label>
+          <input id="ref-order" type="number" formControlName="sortOrder" />
+        </div>
+      </div>
+      <div class="editor__actions">
+        <button type="button" class="btn-ghost" (click)="cancel()">Cancel</button>
+        <button type="submit" class="btn-gold" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save' }}</button>
+      </div>
+    </form>
+  </section>
+}
+
+<div class="table-wrap">
+  <table mat-table class="data-table data-table--static" [dataSource]="rows.value() ?? []">
+    <ng-container matColumnDef="code">
+      <th mat-header-cell *matHeaderCellDef>Code</th>
+      <td mat-cell *matCellDef="let r"><span class="mono">{{ r.code }}</span></td>
+    </ng-container>
+
+    <ng-container matColumnDef="name">
+      <th mat-header-cell *matHeaderCellDef>Name</th>
+      <td mat-cell *matCellDef="let r">
+        <div class="cell-main">
+          <strong>{{ r.name }}</strong>
+          @if (r.description) {
+            <small>{{ r.description }}</small>
+          }
+        </div>
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="products">
+      <th mat-header-cell *matHeaderCellDef class="num">Products</th>
+      <td mat-cell *matCellDef="let r" class="num">{{ r.productCount ?? 0 }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="order">
+      <th mat-header-cell *matHeaderCellDef class="num">Order</th>
+      <td mat-cell *matCellDef="let r" class="num muted">{{ r.sortOrder }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="status">
+      <th mat-header-cell *matHeaderCellDef>Status</th>
+      <td mat-cell *matCellDef="let r">
+        <span class="status" [class.status--off]="!r.isActive">{{ r.isActive ? 'Active' : 'Inactive' }}</span>
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="actions">
+      <th mat-header-cell *matHeaderCellDef class="col-actions"><span class="visually-hidden">Actions</span></th>
+      <td mat-cell *matCellDef="let r" class="col-actions">
+        <button type="button" class="text-btn" (click)="startEdit(r)" [disabled]="isEditingRow(r)">Edit</button>
+        <button type="button" class="text-btn" (click)="toggleStatus(r)">{{ r.isActive ? 'Deactivate' : 'Activate' }}</button>
+        <button type="button" class="text-btn text-btn--danger" (click)="remove(r)">Delete</button>
+      </td>
+    </ng-container>
+
+    <tr mat-header-row *matHeaderRowDef="columns()"></tr>
+    <tr mat-row *matRowDef="let row; columns: columns()" [class.is-off]="!row.isActive"></tr>
+  </table>
+
+  @if (rows.isLoading()) {
+    <p class="table-empty">Loading…</p>
+  } @else if (rows.error()) {
+    <div class="table-empty">
+      <p>The list could not be loaded.</p>
+      <button type="button" class="btn-ghost" (click)="rows.reload()">Try again</button>
+    </div>
+  }
+</div>

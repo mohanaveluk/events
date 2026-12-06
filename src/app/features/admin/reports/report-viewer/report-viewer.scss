@@ -1,0 +1,137 @@
+.report-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 16px;
+  border-bottom: 1px solid #efe8d8;
+
+  button,
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 8px 12px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    background: none;
+    color: var(--brand-muted);
+    font: inherit;
+    font-size: 0.9rem;
+    cursor: pointer;
+    text-decoration: none;
+
+    &:hover {
+      color: var(--brand-ink, #2c2416);
+    }
+
+    &.is-active {
+      color: var(--brand-ink, #2c2416);
+      border-bottom-color: var(--brand-gold);
+      font-weight: 600;
+    }
+  }
+
+  a .material-icons {
+    font-size: 14px;
+  }
+}
+
+.filter--search {
+  min-width: 220px;
+}
+
+.card h2 {
+  margin: 0;
+}
+
+.scroll-x {
+  position: relative;
+  overflow-x: auto;
+}
+
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+
+  th {
+    text-align: left;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--brand-muted);
+    font-weight: 600;
+    padding: 6px 8px;
+    border-bottom: 1px solid #efe8d8;
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 8px;
+    border-bottom: 1px solid #f4efe3;
+    white-space: nowrap;
+  }
+
+  tbody tr:hover td {
+    background: #fffcf4;
+  }
+
+  .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  th.num .sort {
+    flex-direction: row-reverse;
+  }
+
+  td.neg {
+    color: #a5342a;
+  }
+
+  tfoot td {
+    font-weight: 600;
+    border-top: 2px solid #efe8d8;
+    border-bottom: none;
+  }
+
+  a {
+    color: var(--brand-gold-dark);
+  }
+}
+
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+
+  .material-icons {
+    font-size: 14px;
+    opacity: 0.6;
+  }
+
+  &:hover .material-icons {
+    opacity: 1;
+  }
+}
+
+.pager {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.small {
+  font-size: 0.85rem;
+}

@@ -1,0 +1,338 @@
+<div class="page-head">
+  <div>
+    <h1>Tax report</h1>
+    <p>Sales tax charged on invoices (accrual basis) and collected through payments (cash basis), from the figures recorded here.</p>
+  </div>
+  <div class="page-head__actions">
+    <button type="button" class="btn-ghost" [matMenuTriggerFor]="csvMenu" [disabled]="downloading() || !!rangeError()">
+      <span class="material-icons" aria-hidden="true">description</span> CSV
+      <span class="material-icons" aria-hidden="true">expand_more</span>
+    </button>
+    <mat-menu #csvMenu="matMenu">
+      @for (t of csvTables; track t.sheet) {
+        <button mat-menu-item type="button" (click)="download('csv', t.sheet)">{{ t.label }}</button>
+      }
+    </mat-menu>
+    <button type="button" class="btn-gold" (click)="download('xlsx')" [disabled]="downloading() || !!rangeError()">
+      <span class="material-icons" aria-hidden="true">table_view</span> {{ downloading() ? 'Preparing…' : 'Download Excel' }}
+    </button>
+  </div>
+</div>
+
+<div class="toolbar toolbar--wrap">
+  <div class="segmented" role="group" aria-label="Period">
+    @for (p of presets; track p.value) {
+      <button type="button" [class.is-active]="activePreset() === p.value" (click)="applyPreset(p.value)">{{ p.label }}</button>
+    }
+  </div>
+  <label class="date-filter">
+    <span>From</span>
+    <input type="date" class="filter" [value]="from()" (change)="from.set($any($event.target).value)" />
+  </label>
+  <label class="date-filter">
+    <span>to</span>
+    <input type="date" class="filter" [value]="to()" (change)="to.set($any($event.target).value)" />
+  </label>
+  <select class="filter" aria-label="Jurisdiction" [value]="jurisdictionId()" (change)="jurisdictionId.set($any($event.target).value)">
+    <option value="">All jurisdictions</option>
+    @for (j of jurisdictions.value() ?? []; track j.id) {
+      <option [value]="j.id">{{ j.name }}{{ j.isActive ? '' : ' (inactive)' }}</option>
+    }
+  </select>
+</div>
+
+@if (rangeError(); as msg) {
+  <div class="alert alert--error" role="alert"><span class="material-icons" aria-hidden="true">error_outline</span>{{ msg }}</div>
+}
+
+@if (report.isLoading() && !report.value()) {
+  <p class="muted">Loading…</p>
+} @else if (report.error()) {
+  <div class="table-empty">
+    <span class="material-icons" aria-hidden="true">cloud_off</span>
+    <p>The report could not be loaded.</p>
+    <button type="button" class="btn-ghost" (click)="report.reload()">Try again</button>
+  </div>
+} @else if (report.value(); as r) {
+  <div class="report" [class.is-stale]="report.isLoading()">
+    @if (r.jurisdictionName) {
+      <div class="alert alert--info" role="status">
+        <span class="material-icons" aria-hidden="true">filter_alt</span>
+        <span>
+          Tax figures are for <strong>{{ r.jurisdictionName }}</strong> only. Non-taxable and exempt sales are company-wide.
+        </span>
+      </div>
+    }
+
+    <div class="figures">
+      <div class="figure">
+        <span>Net tax charged</span>
+        <strong class="amount">{{ r.summary.accrual.netTaxCharged | money: currency() }}</strong>
+        <small>accrual basis</small>
+      </div>
+      <div class="figure">
+        <span>Net tax collected</span>
+        <strong class="amount">{{ r.summary.cash.netTaxCollected | money: currency() }}</strong>
+        <small>cash basis</small>
+      </div>
+      <div class="figure" [class.figure--due]="r.summary.outstanding.taxNotCollected !== '0.00'">
+        <span>Not yet collected</span>
+        <strong class="amount">{{ r.summary.outstanding.taxNotCollected | money: currency() }}</strong>
+        <small>
+          on {{ r.summary.outstanding.invoiceCount }} {{ r.summary.outstanding.invoiceCount === 1 ? 'invoice' : 'invoices' }} as of
+          {{ r.to | dayjsDate: 'MMM D, YYYY' }}
+        </small>
+      </div>
+      <div class="figure">
+        <span>Taxable sales</span>
+        <strong class="amount">{{ r.summary.accrual.taxableSales | money: currency() }}</strong>
+        <small>of {{ r.summary.accrual.totalSales | money: currency() }} total</small>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <section class="card" aria-labelledby="acc-title">
+        <h2 id="acc-title">Tax charged <small class="muted">accrual</small></h2>
+        <p class="card__sub">{{ r.notes.accrual }}</p>
+        <dl class="kv">
+          <dt>Total sales</dt><dd>{{ r.summary.accrual.totalSales | money: currency() }}</dd>
+          <dt>{{ r.jurisdictionName ? 'Taxable sales in this jurisdiction' : 'Taxable sales' }}</dt>
+          <dd>{{ r.summary.accrual.taxableSales | money: currency() }}</dd>
+          <dt>Non-taxable sales</dt><dd>{{ r.summary.accrual.nonTaxableSales | money: currency() }}</dd>
+          <dt>Tax-exempt sales</dt><dd>{{ r.summary.accrual.exemptSales | money: currency() }}</dd>
+          <dt>Tax charged on invoices</dt><dd>{{ r.summary.accrual.taxCharged | money: currency() }}</dd>
+          <dt>Reversed by credit notes</dt><dd>{{ r.summary.accrual.taxCredited | money: currency() }}</dd>
+          <dt class="kv__total">Net tax charged</dt><dd class="kv__total">{{ r.summary.accrual.netTaxCharged | money: currency() }}</dd>
+        </dl>
+      </section>
+      <section class="card" aria-labelledby="cash-title">
+        <h2 id="cash-title">Tax collected <small class="muted">cash</small></h2>
+        <p class="card__sub">{{ r.notes.cash }}</p>
+        <dl class="kv">
+          <dt>Payments received</dt><dd>{{ r.summary.cash.amountReceived | money: currency() }}</dd>
+          <dt>Refunded or reversed</dt><dd>{{ r.summary.cash.amountReturned | money: currency() }}</dd>
+          <dt>Tax in payments</dt><dd>{{ r.summary.cash.taxReceived | money: currency() }}</dd>
+          <dt>Tax in refunds and reversals</dt><dd>{{ r.summary.cash.taxReturned | money: currency() }}</dd>
+          <dt>Change from invoice revisions</dt><dd>{{ r.summary.cash.revisionAdjustments | money: currency() }}</dd>
+          <dt class="kv__total">Net tax collected</dt><dd class="kv__total">{{ r.summary.cash.netTaxCollected | money: currency() }}</dd>
+        </dl>
+      </section>
+    </div>
+
+    <section class="card" aria-labelledby="per-title">
+      <div class="card__head">
+        <h2 id="per-title">By period</h2>
+        <div class="segmented" role="group" aria-label="Group by">
+          <button type="button" [class.is-active]="grain() === 'month'" (click)="grain.set('month')">Month</button>
+          <button type="button" [class.is-active]="grain() === 'quarter'" (click)="grain.set('quarter')">Quarter</button>
+          <button type="button" [class.is-active]="grain() === 'year'" (click)="grain.set('year')">Year</button>
+        </div>
+      </div>
+      @if (periods().length) {
+        <div class="scroll-x">
+          <table class="rep-table">
+            <thead>
+              <tr>
+                <th>Period</th>
+                <th class="num">Total sales</th>
+                <th class="num">Taxable</th>
+                <th class="num">Non-taxable</th>
+                <th class="num">Exempt</th>
+                <th class="num">Tax charged</th>
+                <th class="num">Tax collected</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of periods(); track p.period) {
+                <tr>
+                  <td>{{ periodLabel(p.period) }}</td>
+                  <td class="num amount">{{ p.totalSales | money: currency() }}</td>
+                  <td class="num amount">{{ p.taxableSales | money: currency() }}</td>
+                  <td class="num amount">{{ p.nonTaxableSales | money: currency() }}</td>
+                  <td class="num amount">{{ p.exemptSales | money: currency() }}</td>
+                  <td class="num amount">{{ p.taxCharged | money: currency() }}</td>
+                  <td class="num amount">{{ p.taxCollected | money: currency() }}</td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr>
+                <td>Total</td>
+                <td class="num amount">{{ periodTotals().totalSales | money: currency() }}</td>
+                <td class="num amount">{{ periodTotals().taxableSales | money: currency() }}</td>
+                <td class="num amount">{{ periodTotals().nonTaxableSales | money: currency() }}</td>
+                <td class="num amount">{{ periodTotals().exemptSales | money: currency() }}</td>
+                <td class="num amount">{{ periodTotals().taxCharged | money: currency() }}</td>
+                <td class="num amount">{{ periodTotals().taxCollected | money: currency() }}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      } @else {
+        <p class="muted small">No invoices, credit notes or payments in this period.</p>
+      }
+    </section>
+
+    <div class="two-col">
+      <section class="card" aria-labelledby="jur-title">
+        <h2 id="jur-title">By jurisdiction</h2>
+        @if (r.jurisdictions.length) {
+          <div class="scroll-x">
+            <table class="rep-table">
+              <thead>
+                <tr>
+                  <th>Jurisdiction</th>
+                  <th class="num">Taxable sales</th>
+                  <th class="num">Charged</th>
+                  <th class="num">Collected</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (j of r.jurisdictions; track j.jurisdictionId) {
+                  <tr>
+                    <td>
+                      {{ j.name }}
+                      @if (j.level) {
+                        <small class="muted block">{{ levelLabel[j.level] }}</small>
+                      }
+                    </td>
+                    <td class="num amount">{{ j.taxableSales | money: currency() }}</td>
+                    <td class="num amount">{{ j.taxCharged | money: currency() }}</td>
+                    <td class="num amount">{{ j.taxCollected | money: currency() }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="muted small">No tax in this period.</p>
+        }
+      </section>
+      <section class="card" aria-labelledby="cat-title">
+        <h2 id="cat-title">By product/service category</h2>
+        @if (r.categories.length) {
+          <div class="scroll-x">
+            <table class="rep-table">
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th class="num">Sales</th>
+                  <th class="num">Charged</th>
+                  <th class="num">Collected</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (c of r.categories; track c.code) {
+                  <tr>
+                    <td>
+                      @if (c.code) {
+                        <span class="mono">{{ c.code }}</span>
+                      }
+                      <small class="muted block">{{ c.name }}</small>
+                    </td>
+                    <td class="num amount">{{ c.totalSales | money: currency() }}</td>
+                    <td class="num amount">{{ c.taxCharged | money: currency() }}</td>
+                    <td class="num amount">{{ c.taxCollected | money: currency() }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="muted small">No sales in this period.</p>
+        }
+      </section>
+    </div>
+    <p class="note muted">{{ r.notes.allocation }}</p>
+
+    <section class="card" aria-labelledby="adj-title">
+      <h2 id="adj-title">Refunds and credit notes</h2>
+      <p class="card__sub">Tax given back: credit notes reduce tax charged; refunds and reversals reduce tax collected.</p>
+      @if (r.adjustments.length) {
+        <div class="scroll-x">
+          <table class="rep-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Number</th>
+                <th>Invoice</th>
+                <th>Customer</th>
+                <th class="num">Amount</th>
+                <th class="num">Tax</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (a of r.adjustments; track a.basis + a.number + a.date + $index) {
+                <tr>
+                  <td class="nowrap">{{ a.date | dayjsDate: 'MMM D, YYYY' }}</td>
+                  <td>{{ kindLabel[a.kind] }}</td>
+                  <td class="mono">{{ a.number }}</td>
+                  <td class="mono">{{ a.invoiceNumber }}</td>
+                  <td>{{ a.customerName }}</td>
+                  <td class="num amount">{{ a.amount | money: currency() }}</td>
+                  <td class="num amount">{{ a.tax | money: currency() }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="muted small">No credit notes, refunds or reversals in this period.</p>
+      }
+    </section>
+
+    <section class="card" aria-labelledby="out-title">
+      <h2 id="out-title">Tax not yet collected</h2>
+      <p class="card__sub">
+        Invoices issued by {{ r.to | dayjsDate: 'MMM D, YYYY' }} whose tax was not fully collected by then, oldest first.
+      </p>
+      @if (owed().length) {
+        <div class="scroll-x">
+          <table class="rep-table">
+            <thead>
+              <tr>
+                <th>Invoice</th>
+                <th>Issued</th>
+                <th>Customer</th>
+                <th class="num">Charged</th>
+                <th class="num">Collected</th>
+                <th class="num">Outstanding</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (o of owed(); track o.invoiceId) {
+                <tr>
+                  <td><a class="mono" [routerLink]="['/admin/invoices', o.invoiceId]">{{ o.invoiceNumber }}</a></td>
+                  <td class="nowrap">{{ o.issueDate | dayjsDate: 'MMM D, YYYY' }}</td>
+                  <td>{{ o.customerName }}</td>
+                  <td class="num amount">{{ o.taxCharged | money: currency() }}</td>
+                  <td class="num amount">{{ o.taxCollected | money: currency() }}</td>
+                  <td class="num amount">{{ o.taxOutstanding | money: currency() }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="muted small">All tax charged was collected.</p>
+      }
+      @if (overcollected().length) {
+        <p class="note">
+          <span class="material-icons" aria-hidden="true">info</span>
+          {{ r.summary.outstanding.taxOvercollected | money: currency() }} of tax was collected beyond the charge on
+          {{ overcollected().length }} {{ overcollected().length === 1 ? 'invoice' : 'invoices' }} (credited after payment,
+          refund due):
+          @for (o of overcollected(); track o.invoiceId) {
+            <a class="mono" [routerLink]="['/admin/invoices', o.invoiceId]">{{ o.invoiceNumber }}</a>@if (!$last) {, }
+          }
+        </p>
+      }
+    </section>
+
+    <div class="disclaimer" role="note">
+      <span class="material-icons" aria-hidden="true">gavel</span>
+      <p>{{ r.disclaimer }}</p>
+    </div>
+  </div>
+}

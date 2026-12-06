@@ -1,0 +1,265 @@
+@if (invoice.value(); as inv) {
+  <div class="page-head no-print">
+    <div>
+      <a class="back-link" [routerLink]="['/admin/invoices', inv.id]">
+        <span class="material-icons" aria-hidden="true">arrow_back</span> Back to the invoice
+      </a>
+      <h1>Preview</h1>
+      <p>
+        @if (inv.status === 'DRAFT') {
+          Draft preview with today's company details. The number and final figures are set when it is issued.
+        } @else {
+          Exactly as issued. Download PDF gives the same document the customer receives by email.
+        }
+      </p>
+    </div>
+    <div class="page-head__actions">
+      <button type="button" class="btn-ghost" (click)="print()">
+        <span class="material-icons" aria-hidden="true">print</span> Print
+      </button>
+      <button type="button" class="btn-gold" [disabled]="downloading()" (click)="downloadPdf(inv.id, inv.invoiceNumber)">
+        <span class="material-icons" aria-hidden="true">picture_as_pdf</span> {{ downloading() ? 'Preparing…' : 'Download PDF' }}
+      </button>
+    </div>
+  </div>
+
+  <article class="sheet" aria-label="Invoice document">
+    @if (watermark(); as mark) {
+      <div class="watermark" aria-hidden="true">{{ mark }}</div>
+    }
+
+    <header class="sheet__head">
+      <div class="company">
+        @if (company()?.logoUrl) {
+          <img class="company__logo" [src]="company()!.logoUrl" alt="" />
+        }
+        <strong class="company__name">{{ company()?.companyName }}</strong>
+        @if (company()?.legalName && company()?.legalName !== company()?.companyName) {
+          <span>{{ company()!.legalName }}</span>
+        }
+        @if (companyAddress()) {
+          <span class="pre">{{ companyAddress() }}</span>
+        }
+        <span>
+          {{ company()?.phone }}{{ company()?.phone && company()?.email ? ' · ' : '' }}{{ company()?.email }}
+        </span>
+        @if (company()?.website) {
+          <span>{{ company()!.website }}</span>
+        }
+        @if (company()?.taxIdentifier) {
+          <span>Tax ID: {{ company()!.taxIdentifier }}</span>
+        }
+      </div>
+      <div class="doc">
+        <h2 class="doc__title">Invoice</h2>
+        <dl class="doc__meta">
+          <div><dt>Invoice no.</dt><dd class="mono">{{ inv.invoiceNumber ?? 'Draft' }}</dd></div>
+          <div><dt>Issue date</dt><dd>{{ (inv.issueDate | dayjsDate: 'MMM D, YYYY') || 'On issue' }}</dd></div>
+          <div>
+            <dt>Due date</dt>
+            <dd>{{ (inv.dueDate | dayjsDate: 'MMM D, YYYY') || (inv.paymentTermsDays === 0 ? 'On receipt' : 'Net ' + inv.paymentTermsDays) }}</dd>
+          </div>
+          @if (inv.referenceNumber) {
+            <div><dt>Reference</dt><dd>{{ inv.referenceNumber }}</dd></div>
+          }
+          @if (inv.revises) {
+            <div><dt>Replaces</dt><dd class="mono">{{ inv.revises.invoiceNumber }}</dd></div>
+          }
+        </dl>
+      </div>
+    </header>
+
+    <section class="parties">
+      <div>
+        <h3>Bill to</h3>
+        <strong>{{ inv.billToName }}</strong>
+        @if (inv.billToContactName) {
+          <span>Attn: {{ inv.billToContactName }}</span>
+        }
+        @if (billToAddress()) {
+          <span class="pre">{{ billToAddress() }}</span>
+        }
+        @if (inv.billToEmail) {
+          <span>{{ inv.billToEmail }}</span>
+        }
+        @if (inv.billToPhone) {
+          <span>{{ inv.billToPhone }}</span>
+        }
+        @if (inv.billToTaxIdentifier) {
+          <span>Tax ID: {{ inv.billToTaxIdentifier }}</span>
+        }
+        @if (inv.isTaxExempt) {
+          <span>Tax exempt{{ inv.taxExemptNumber ? ' · Certificate ' + inv.taxExemptNumber : '' }}</span>
+        }
+      </div>
+      @if (inv.eventName || inv.eventDate || inv.eventLocation || inv.deliveryDate || inv.pickupDate) {
+        <div>
+          <h3>Event</h3>
+          @if (inv.eventName) {
+            <strong>{{ inv.eventName }}</strong>
+          }
+          @if (inv.eventDate) {
+            <span>{{ inv.eventDate | dayjsDate: 'dddd, MMMM D, YYYY' }}</span>
+          }
+          @if (inv.eventLocation) {
+            <span>{{ inv.eventLocation }}</span>
+          }
+          @if (inv.deliveryDate || inv.deliveryAddress) {
+            <span>
+              Delivery: {{ inv.deliveryDate | dayjsDate: 'MMM D, YYYY' }}{{ inv.deliveryDate && inv.deliveryAddress ? ', ' : '' }}{{ inv.deliveryAddress }}
+            </span>
+          }
+          @if (inv.pickupDate) {
+            <span>Pickup: {{ inv.pickupDate | dayjsDate: 'MMM D, YYYY' }}</span>
+          }
+        </div>
+      }
+    </section>
+
+    <table class="sheet__lines">
+      <thead>
+        <tr>
+          <th>Description</th>
+          <th class="num">Qty</th>
+          <th class="num">Rate</th>
+          <th class="num">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (it of items(); track it.id) {
+          <ng-container *ngTemplateOutlet="lineRow; context: { $implicit: it }" />
+        }
+        @if (charges().length) {
+          <tr class="group">
+            <td colspan="4">Additional charges</td>
+          </tr>
+          @for (it of charges(); track it.id) {
+            <ng-container *ngTemplateOutlet="lineRow; context: { $implicit: it }" />
+          }
+        }
+      </tbody>
+    </table>
+
+    <ng-template #lineRow let-it>
+      <tr>
+        <td>
+          <strong>{{ it.itemName }}</strong>
+          @if (it.description) {
+            <div class="sub pre">{{ it.description }}</div>
+          }
+          @if (it.itemNotes) {
+            <div class="sub note">{{ it.itemNotes }}</div>
+          }
+          @if (it.discountAmount !== '0.00') {
+            <div class="sub">
+              Discount{{ it.discountType === 'PERCENT' ? ' ' + (it.discountValue | trimZeros) + '%' : '' }}: −{{ it.discountAmount | money: inv.currency }}
+            </div>
+          }
+        </td>
+        <td class="num">{{ it.quantity | trimZeros }} {{ it.unitOfMeasure }}</td>
+        <td class="num">{{ it.unitPrice | money: inv.currency }}</td>
+        <td class="num">{{ it.lineTotal | money: inv.currency }}</td>
+      </tr>
+    </ng-template>
+
+    <section class="sheet__foot">
+      <div class="sheet__notes">
+        @if (inv.notes) {
+          <h3>Notes</h3>
+          <p class="pre">{{ inv.notes }}</p>
+        }
+        @if (company()?.paymentInstructions || company()?.bankDetails || company()?.acceptedPaymentMethods) {
+          <h3>How to pay</h3>
+          @if (company()?.acceptedPaymentMethods) {
+            <p class="pre">{{ company()!.acceptedPaymentMethods }}</p>
+          }
+          @if (company()?.paymentInstructions) {
+            <p class="pre">{{ company()!.paymentInstructions }}</p>
+          }
+          @if (company()?.bankDetails) {
+            <p class="pre">{{ company()!.bankDetails }}</p>
+          }
+        }
+      </div>
+
+      <dl class="totals sheet__totals">
+        @if (charges().length) {
+          <div><dt>Items</dt><dd>{{ inv.itemsSubtotal | money: inv.currency }}</dd></div>
+          <div><dt>Additional charges</dt><dd>{{ inv.chargesSubtotal | money: inv.currency }}</dd></div>
+        }
+        <div><dt>Subtotal</dt><dd>{{ inv.subtotal | money: inv.currency }}</dd></div>
+        @if (inv.lineDiscountTotal !== '0.00') {
+          <div class="totals__sub"><dt>Line discounts</dt><dd>−{{ inv.lineDiscountTotal | money: inv.currency }}</dd></div>
+        }
+        @if (inv.invoiceDiscountAmount !== '0.00') {
+          <div class="totals__sub">
+            <dt>Discount{{ inv.discountType === 'PERCENT' ? ' (' + (inv.discountValue | trimZeros) + '%)' : '' }}</dt>
+            <dd>−{{ inv.invoiceDiscountAmount | money: inv.currency }}</dd>
+          </div>
+        }
+        @for (t of inv.taxSummary; track t.taxRateId) {
+          <div class="totals__sub">
+            <dt>{{ t.taxName }} {{ t.ratePercent | trimZeros }}% on {{ t.taxableAmount | money: inv.currency }}</dt>
+            <dd>{{ t.taxAmount | money: inv.currency }}</dd>
+          </div>
+        }
+        @if (!inv.taxSummary.length) {
+          <div><dt>Tax</dt><dd>{{ inv.taxTotal | money: inv.currency }}</dd></div>
+        }
+        <div class="totals__grand"><dt>Total</dt><dd>{{ inv.grandTotal | money: inv.currency }}</dd></div>
+        @if (inv.creditTotal !== '0.00') {
+          <div><dt>Credits</dt><dd>−{{ inv.creditTotal | money: inv.currency }}</dd></div>
+        }
+        @if (inv.amountPaid !== '0.00') {
+          <div><dt>Paid</dt><dd>−{{ inv.amountPaid | money: inv.currency }}</dd></div>
+        }
+        @if (inv.status === 'ISSUED') {
+          <div class="totals__balance"><dt>Balance due</dt><dd>{{ inv.balanceDue | money: inv.currency }}</dd></div>
+        }
+      </dl>
+    </section>
+
+    @if (inv.termsAndConditions || company()?.cancellationPolicy || company()?.refundPolicy) {
+      <section class="sheet__terms">
+        @if (inv.termsAndConditions) {
+          <h3>Terms and conditions</h3>
+          <p class="pre">{{ inv.termsAndConditions }}</p>
+        }
+        @if (company()?.cancellationPolicy) {
+          <h3>Cancellation policy</h3>
+          <p class="pre">{{ company()!.cancellationPolicy }}</p>
+        }
+        @if (company()?.refundPolicy) {
+          <h3>Refund policy</h3>
+          <p class="pre">{{ company()!.refundPolicy }}</p>
+        }
+      </section>
+    }
+
+    @if (company()?.showSignatureSection) {
+      <section class="signatures">
+        <div><span></span>Customer signature and date</div>
+        <div><span></span>For {{ company()?.companyName }}</div>
+      </section>
+    }
+
+    @if (company()?.invoiceFooterNotes || company()?.registrationInfo) {
+      <footer class="sheet__footer">
+        @if (company()?.invoiceFooterNotes) {
+          <p class="pre">{{ company()!.invoiceFooterNotes }}</p>
+        }
+        @if (company()?.registrationInfo) {
+          <p>{{ company()!.registrationInfo }}</p>
+        }
+      </footer>
+    }
+  </article>
+} @else if (invoice.error()) {
+  <div class="table-empty">
+    <span class="material-icons" aria-hidden="true">cloud_off</span>
+    <p>This invoice could not be loaded.</p>
+    <a class="btn-ghost" routerLink="/admin/invoices">Back to invoices</a>
+  </div>
+} @else {
+  <p class="muted">Loading…</p>
+}

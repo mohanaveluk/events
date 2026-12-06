@@ -1,0 +1,233 @@
+<div class="page-head">
+  <div>
+    <h1>Finance</h1>
+    <p>Sales, collections and what customers owe, from the invoices, credit notes and payments recorded here.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn-ghost" routerLink="/admin/reports">
+      <span class="material-icons" aria-hidden="true">assessment</span> All reports
+    </a>
+  </div>
+</div>
+
+<div class="toolbar toolbar--wrap">
+  <div class="segmented" role="group" aria-label="Period">
+    @for (p of presets; track p.value) {
+      <button type="button" [class.is-active]="activePreset() === p.value" (click)="applyPreset(p.value)">{{ p.label }}</button>
+    }
+  </div>
+  <label class="date-filter">
+    <span>From</span>
+    <input type="date" class="filter" [value]="from()" (change)="from.set($any($event.target).value)" />
+  </label>
+  <label class="date-filter">
+    <span>to</span>
+    <input type="date" class="filter" [value]="to()" (change)="to.set($any($event.target).value)" />
+  </label>
+</div>
+
+@if (rangeError(); as msg) {
+  <div class="alert alert--error" role="alert"><span class="material-icons" aria-hidden="true">error_outline</span>{{ msg }}</div>
+}
+
+@if (dashboard.isLoading() && !dashboard.value()) {
+  <p class="muted">Loading…</p>
+} @else if (dashboard.error()) {
+  <div class="table-empty">
+    <span class="material-icons" aria-hidden="true">cloud_off</span>
+    <p>The dashboard could not be loaded.</p>
+    <button type="button" class="btn-ghost" (click)="dashboard.reload()">Try again</button>
+  </div>
+} @else if (dashboard.value(); as d) {
+  @let k = d.kpis;
+  <div class="report" [class.is-stale]="dashboard.isLoading()">
+    <h2 class="section-title">
+      {{ d.from | dayjsDate: 'MMM D, YYYY' }} – {{ d.to | dayjsDate: 'MMM D, YYYY' }}
+    </h2>
+    <div class="figures">
+      <a class="figure" routerLink="/admin/reports/invoices" [queryParams]="{ from: d.from, to: d.to, groupBy: 'month' }">
+        <span>Net invoiced</span>
+        <strong class="amount">{{ k.netInvoiced | money: currency() }}</strong>
+        <small>{{ k.invoiced | money: currency() }} on {{ k.invoicesIssued }} {{ k.invoicesIssued === 1 ? 'invoice' : 'invoices' }}, less {{ k.credited | money: currency() }} credited</small>
+      </a>
+      <a class="figure" routerLink="/admin/reports/payments" [queryParams]="{ from: d.from, to: d.to }">
+        <span>Net collected</span>
+        <strong class="amount">{{ k.netCollected | money: currency() }}</strong>
+        <small>{{ k.received | money: currency() }} received, {{ k.refunded | money: currency() }} refunded</small>
+      </a>
+      <a class="figure" routerLink="/admin/taxes/report">
+        <span>Net tax charged</span>
+        <strong class="amount">{{ k.netTaxCharged | money: currency() }}</strong>
+        <small>after credit notes · discounts given {{ k.discounts | money: currency() }}</small>
+      </a>
+      <div class="figure">
+        <span>Invoices issued</span>
+        <strong>{{ k.invoicesIssued }}</strong>
+        <small>{{ k.paidInvoices }} paid · {{ k.partiallyPaidInvoices }} part paid · {{ k.unpaidInvoices }} unpaid</small>
+      </div>
+    </div>
+
+    <h2 class="section-title">Today</h2>
+    <div class="figures">
+      <a class="figure" [class.figure--due]="k.outstanding !== '0.00'" routerLink="/admin/reports/outstanding">
+        <span>Owed by customers</span>
+        <strong class="amount">{{ k.outstanding | money: currency() }}</strong>
+        <small>on {{ k.outstandingInvoices }} {{ k.outstandingInvoices === 1 ? 'invoice' : 'invoices' }}</small>
+      </a>
+      <a class="figure" [class.figure--bad]="k.overdueInvoices > 0" routerLink="/admin/reports/outstanding" [queryParams]="{ status: 'OVERDUE' }">
+        <span>
+          @if (k.overdueInvoices > 0) {
+            <span class="material-icons" aria-hidden="true">warning</span>
+          }
+          Overdue
+        </span>
+        <strong class="amount">{{ k.overdue | money: currency() }}</strong>
+        <small>{{ k.overdueInvoices }} {{ k.overdueInvoices === 1 ? 'invoice' : 'invoices' }} past due</small>
+      </a>
+      @if (k.refundDueInvoices > 0) {
+        <a class="figure figure--bad" routerLink="/admin/reports/outstanding" [queryParams]="{ status: 'REFUND_DUE' }">
+          <span><span class="material-icons" aria-hidden="true">warning</span> Refunds due</span>
+          <strong class="amount">{{ k.refundDue | money: currency() }}</strong>
+          <small>owed back on {{ k.refundDueInvoices }} {{ k.refundDueInvoices === 1 ? 'invoice' : 'invoices' }}</small>
+        </a>
+      }
+      <a class="figure" routerLink="/admin/payments">
+        <span>Pending payments</span>
+        <strong>{{ k.pendingPayments }}</strong>
+        <small>{{ k.pendingAmount | money: currency() }} not yet received</small>
+      </a>
+      <a class="figure" routerLink="/admin/transactions">
+        <span>Transactions</span>
+        <strong>{{ k.openTransactions }} open</strong>
+        <small>{{ k.closedTransactions }} closed in the period · {{ k.draftInvoices }} draft {{ k.draftInvoices === 1 ? 'invoice' : 'invoices' }}</small>
+      </a>
+    </div>
+
+    <div class="chart-grid">
+      @if (months(); as m) {
+        <section class="card chart-card chart-card--wide">
+          <div class="card__head">
+            <h2>Sales and collections by month</h2>
+            <button type="button" class="btn-link" (click)="toggleTable('sales')" [attr.aria-pressed]="isTable('sales')">
+              {{ isTable('sales') ? 'Show chart' : 'Show table' }}
+            </button>
+          </div>
+          <p class="chart-note">Net invoiced: issued invoices less credit notes, by date. Collected: payments received less reversals and refunds.</p>
+          <app-line-chart
+            [labels]="m.labels"
+            [shortLabels]="m.short"
+            [series]="m.sales"
+            [format]="formatMoney()"
+            [axisFormat]="axisMoney()"
+            [showTable]="isTable('sales')"
+            categoryHeader="Month"
+            caption="Net invoiced and collected by month"
+          />
+        </section>
+      }
+
+      @if (receivables(); as r) {
+        <section class="card chart-card">
+          <div class="card__head">
+            <h2>Owed by customers</h2>
+            <button type="button" class="btn-link" (click)="toggleTable('receivables')" [attr.aria-pressed]="isTable('receivables')">
+              {{ isTable('receivables') ? 'Show chart' : 'Show table' }}
+            </button>
+          </div>
+          <p class="chart-note">At each month end, on today’s issued invoices.</p>
+          <app-line-chart
+            [labels]="r.labels"
+            [shortLabels]="r.short"
+            [series]="r.series"
+            [format]="formatMoney()"
+            [axisFormat]="axisMoney()"
+            [area]="true"
+            [showTable]="isTable('receivables')"
+            categoryHeader="Month end"
+            caption="Receivables at each month end"
+          />
+        </section>
+      }
+
+      @if (years(); as y) {
+        <section class="card chart-card">
+          <div class="card__head">
+            <h2>Net invoiced by year</h2>
+            <button type="button" class="btn-link" (click)="toggleTable('years')" [attr.aria-pressed]="isTable('years')">
+              {{ isTable('years') ? 'Show chart' : 'Show table' }}
+            </button>
+          </div>
+          <p class="chart-note">The last five years to {{ d.to | dayjsDate: 'MMM D, YYYY' }}.</p>
+          <app-bar-chart
+            [labels]="y.labels"
+            [values]="y.values"
+            seriesName="Net invoiced"
+            [format]="formatMoney()"
+            [axisFormat]="axisMoney()"
+            [showTable]="isTable('years')"
+            categoryHeader="Year"
+            caption="Net invoiced by year"
+          />
+        </section>
+      }
+
+      @if (months(); as m) {
+        <section class="card chart-card">
+          <div class="card__head">
+            <h2>Sales tax by month</h2>
+            <button type="button" class="btn-link" (click)="toggleTable('tax')" [attr.aria-pressed]="isTable('tax')">
+              {{ isTable('tax') ? 'Show chart' : 'Show table' }}
+            </button>
+          </div>
+          <p class="chart-note">Charged on invoices (accrual) and collected through payments (cash).</p>
+          <app-line-chart
+            [labels]="m.labels"
+            [shortLabels]="m.short"
+            [series]="m.tax"
+            [format]="formatMoney()"
+            [axisFormat]="axisMoney()"
+            [showTable]="isTable('tax')"
+            categoryHeader="Month"
+            caption="Sales tax charged and collected by month"
+          />
+        </section>
+      }
+
+      <section class="card chart-card">
+        <div class="card__head">
+          <h2>Invoices by status</h2>
+          <a class="btn-link" routerLink="/admin/reports/invoices" [queryParams]="{ from: d.from, to: d.to }">Open report</a>
+        </div>
+        <p class="chart-note">Invoices dated in the period, by the badge they show today.</p>
+        <app-hbar-list [items]="statusItems()" caption="Invoices by status" [color]="colors[0]" />
+      </section>
+
+      <section class="card chart-card">
+        <div class="card__head">
+          <h2>Payments by method</h2>
+          <a class="btn-link" routerLink="/admin/reports/payments" [queryParams]="{ from: d.from, to: d.to, groupBy: 'method' }">Open report</a>
+        </div>
+        <p class="chart-note">Money kept: received less refunds.</p>
+        <app-hbar-list [items]="methodItems()" caption="Payments by method" [color]="colors[0]" />
+      </section>
+
+      <section class="card chart-card">
+        <div class="card__head">
+          <h2>Top customers</h2>
+          <a class="btn-link" routerLink="/admin/reports/customers" [queryParams]="{ from: d.from, to: d.to }">Open report</a>
+        </div>
+        <p class="chart-note">By amount invoiced in the period.</p>
+        <app-hbar-list [items]="customerItems()" caption="Top customers by amount invoiced" [color]="colors[0]" />
+      </section>
+
+      <section class="card chart-card">
+        <div class="card__head">
+          <h2>Top product categories</h2>
+          <a class="btn-link" routerLink="/admin/reports/products" [queryParams]="{ from: d.from, to: d.to, groupBy: 'category' }">Open report</a>
+        </div>
+        <p class="chart-note">Sales before tax, after discounts and credit notes.</p>
+        <app-hbar-list [items]="categoryItems()" caption="Top product categories by sales" [color]="colors[0]" />
+      </section>
+    </div>
+  </div>
+}

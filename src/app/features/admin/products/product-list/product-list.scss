@@ -1,0 +1,54 @@
+.cell-product {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  img,
+  .thumb {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    flex-shrink: 0;
+  }
+
+  img {
+    object-fit: cover;
+  }
+
+  .thumb {
+    display: grid;
+    place-items: center;
+    background: var(--brand-secondary);
+    color: var(--brand-gold);
+    font-size: 20px;
+  }
+}
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--brand-muted);
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--brand-secondary);
+    color: var(--brand-gold-dark);
+  }
+}
+
+.menu-icon {
+  font-size: 20px;
+  margin-right: 10px;
+  vertical-align: middle;
+  color: var(--brand-muted);
+
+  &--danger {
+    color: #c0392b;
+  }
+}
