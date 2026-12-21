@@ -57,6 +57,8 @@
     <div class="admin__content">
       <router-outlet />
     </div>
+    <!-- Photo viewer for admin pages (gallery previews); same component the public site uses. -->
+    <app-lightbox />
   </div>
 
   @if (sidebarOpen()) {

@@ -20,6 +20,9 @@ import { DayjsDatePipe } from '../../../shared/pipes/dayjs-date.pipe';
 })
 export class EventDetailComponent {
   private readonly eventService = inject(EventService);
+  /** First load from the API still running / failed. */
+  protected readonly loading = this.eventService.loading;
+  protected readonly loadError = this.eventService.error;
 
   /** Bound from the `:id` route param. */
   readonly id = input.required<string>();

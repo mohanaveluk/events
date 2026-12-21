@@ -129,7 +129,7 @@
               <span class="muted">Images</span>
               <label class="btn-ghost sm">
                 <span class="material-icons">upload</span> Upload
-                <input type="file" hidden multiple accept="image/*" (change)="onFilesSelected(di, $event)" />
+                <input type="file" hidden multiple accept="image/jpeg,image/png,image/webp" (change)="onFilesSelected(di, $event)" />
               </label>
               <button type="button" class="btn-ghost sm" (click)="addImage(di)">
                 <span class="material-icons">add</span> Add URL row
@@ -243,9 +243,13 @@
 
     <div class="editor__actions">
       <button type="button" class="btn-ghost" (click)="cancelEdit()">Cancel</button>
-      <button type="submit" class="btn-gold">
+      <button type="submit" class="btn-gold" [disabled]="saving() || imageUploads() > 0">
         <span class="material-icons">save</span>
-        {{ editingId() ? 'Save Changes' : 'Create Package' }}
+        @if (imageUploads() > 0) {
+          Uploading {{ imageUploads() }} image(s)…
+        } @else {
+          {{ editingId() ? 'Save Changes' : 'Create Package' }}
+        }
       </button>
     </div>
   </form>

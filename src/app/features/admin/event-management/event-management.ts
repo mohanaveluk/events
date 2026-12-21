@@ -28,6 +28,9 @@ import { DayjsDatePipe } from '../../../shared/pipes/dayjs-date.pipe';
 })
 export class EventManagementComponent {
   private readonly eventService = inject(EventService);
+  /** First load from the API still running / failed. */
+  protected readonly loading = this.eventService.loading;
+  protected readonly loadError = this.eventService.error;
   private readonly toastr = inject(ToastrService);
 
   protected readonly search = signal('');
@@ -62,8 +65,9 @@ export class EventManagementComponent {
   confirmDelete(): void {
     const event = this.pendingDelete();
     if (!event) return;
-    this.eventService.delete(event.id);
-    this.pendingDelete.set(null);
-    this.toastr.success(`“${event.title}” deleted.`);
+    this.eventService.delete(event.id).subscribe(() => {
+      this.pendingDelete.set(null);
+      this.toastr.success(`“${event.title}” deleted.`);
+    });
   }
 }

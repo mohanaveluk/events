@@ -1,6 +1,6 @@
 /**
- * Domain models for the Pricing module. All pricing content is configuration
- * driven — see `core/constants/pricing-packages.data.json`.
+ * Domain models for the Pricing module. Packages are stored in the Palmo Events API
+ * (/pricing-packages) and loaded by PricingService.
  *
  * Core hierarchy: Package → Design Module → Images.
  */

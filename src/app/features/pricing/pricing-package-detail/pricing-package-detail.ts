@@ -21,6 +21,8 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
 })
 export class PricingPackageDetailComponent {
   private readonly pricing = inject(PricingService);
+  protected readonly loading = this.pricing.loading;
+  protected readonly loadError = this.pricing.error;
   private readonly dialog = inject(MatDialog);
 
   /** Bound from the `:packageId` route param. */

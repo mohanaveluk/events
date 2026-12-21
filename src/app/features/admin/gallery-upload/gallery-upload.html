@@ -85,15 +85,88 @@
   }
 
   <!-- Existing gallery -->
-  @if (ev.photos.length) {
+  @if (galleryPhotos().length) {
     <section class="existing">
-      <h2>Current Gallery — {{ ev.title }}</h2>
-      <app-masonry-grid [photos]="ev.photos" />
+      <div class="stage-head">
+        <h2>Current Gallery — {{ ev.title }} <span class="existing__count">{{ galleryPhotos().length }} photos</span></h2>
+        @if (orderChanged()) {
+          <div class="stage-head__actions">
+            <button type="button" class="btn-ghost" (click)="discardOrder()" [disabled]="galleryBusy()">Discard</button>
+            <button type="button" class="btn-gold" (click)="saveOrder()" [disabled]="galleryBusy()">
+              <span class="material-icons">save</span> Save Order
+            </button>
+          </div>
+        }
+      </div>
+      <p class="hint">
+        <span class="material-icons">drag_indicator</span>
+        Drag photos to set the order visitors see · the first photo is the cover · click a photo to view it
+      </p>
+      @if (orderChanged()) {
+        <p class="unsaved" role="status">
+          <span class="material-icons">info</span> The new order is not saved yet.
+        </p>
+      }
+
+      <div
+        class="preview-grid gallery-grid"
+        cdkDropList
+        cdkDropListOrientation="mixed"
+        [cdkDropListDisabled]="galleryBusy()"
+        (cdkDropListDropped)="reorderGallery($event)"
+      >
+        @for (photo of galleryPhotos(); track photo.id; let i = $index) {
+          <div class="preview" cdkDrag [class.is-cover]="i === 0">
+            <button
+              type="button"
+              class="preview__img preview__view"
+              (click)="viewPhoto(i)"
+              [attr.aria-label]="'View ' + (photo.caption || 'photo ' + (i + 1))"
+            >
+              <img [src]="photo.thumbnailUrl" [alt]="photo.caption || ''" loading="lazy" />
+              <span class="preview__pos">{{ i + 1 }}</span>
+              @if (i === 0) {
+                <span class="preview__cover"><span class="material-icons">star</span> Cover</span>
+              }
+              <span class="preview__zoom" aria-hidden="true"><span class="material-icons">zoom_in</span></span>
+            </button>
+            <div class="preview__foot">
+              <span class="preview__name">{{ photo.caption || 'Photo ' + (i + 1) }}</span>
+              @if (i !== 0) {
+                <button
+                  type="button"
+                  class="preview__act"
+                  (click)="makeCover(i)"
+                  [disabled]="galleryBusy()"
+                  title="Make cover"
+                  aria-label="Make cover"
+                >
+                  <span class="material-icons">star_outline</span>
+                </button>
+              }
+              <button
+                type="button"
+                class="preview__del"
+                (click)="removePhoto(photo, i)"
+                [disabled]="galleryBusy()"
+                title="Remove from gallery"
+                aria-label="Remove from gallery"
+              >
+                <span class="material-icons">delete</span>
+              </button>
+            </div>
+          </div>
+        }
+      </div>
     </section>
   }
+} @else if (loading()) {
+  <div class="page-head">
+    <h1>Loading…</h1>
+  </div>
 } @else {
   <div class="page-head">
-    <h1>Event not found</h1>
+    <h1>{{ loadError() ?? 'Event not found' }}</h1>
   </div>
   <a class="btn-gold" routerLink="/admin/events">Back to Events</a>
 }

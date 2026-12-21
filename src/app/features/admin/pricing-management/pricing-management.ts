@@ -14,12 +14,15 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { HttpErrorResponse } from '@angular/common/http';
 import { v4 as uuid } from 'uuid';
 import { ToastrService } from 'ngx-toastr';
+import { filter } from 'rxjs';
 
 import { PricingService } from '../../../core/services/pricing.service';
 import { CategoryService } from '../../../core/services/category.service';
 import { ImageUploadService } from '../../../core/services/image-upload.service';
+import { ImagesApi } from '../../../core/api/catalog.api';
 import { PricingDesign, PricingImage, PricingPackage } from '../../../core/models/pricing.model';
 import { PricingImageViewerComponent } from '../../pricing/pricing-image-viewer/pricing-image-viewer';
 
@@ -50,6 +53,7 @@ export class PricingManagementComponent {
   private readonly pricing = inject(PricingService);
   private readonly categoryService = inject(CategoryService);
   private readonly uploadService = inject(ImageUploadService);
+  private readonly imagesApi = inject(ImagesApi);
   private readonly dialog = inject(MatDialog);
   private readonly toastr = inject(ToastrService);
 
@@ -60,6 +64,9 @@ export class PricingManagementComponent {
   protected readonly editingId = signal<string | null>(null);
   protected readonly isEditorOpen = computed(() => this.editingId() !== null);
   protected readonly pendingDelete = signal<PricingPackage | null>(null);
+  /** Design images still being uploaded; saving waits for them. */
+  protected readonly imageUploads = signal(0);
+  protected readonly saving = signal(false);
 
   protected readonly form: FormGroup = this.fb.group({
     packageName: ['', [Validators.required, Validators.minLength(2)]],
@@ -195,19 +202,46 @@ export class PricingManagementComponent {
       this.imageGroup({ id: '', thumbnail: path, display: path, original: path, sortOrder: 0 }),
     );
   }
+  /**
+   * Uploads picked files to the API (stored under events/pricing-design/<package id>/ with
+   * original / display / thumbnail sizes) and adds the stored URLs to the design.
+   */
   onFilesSelected(di: number, e: Event): void {
     const input = e.target as HTMLInputElement;
     if (!input.files) return;
+    // Hold the design's image list itself: its index can change while files upload.
+    const images = this.designImages(di);
+    const packageId = this.editingId() || undefined;
     for (const file of Array.from(input.files)) {
       const check = this.uploadService.validate(file);
       if (!check.valid) {
         this.toastr.error(check.reason ?? 'Invalid file');
         continue;
       }
-      const url = this.uploadService.createPreview(file);
-      this.designImages(di).push(
-        this.imageGroup({ id: '', thumbnail: url, display: url, original: url, sortOrder: 0 }),
-      );
+      this.imageUploads.update((n) => n + 1);
+      this.imagesApi
+        .uploadVariants(file, 'pricing-design', packageId)
+        .pipe(filter((p) => !!p.result))
+        .subscribe({
+          next: ({ result }) => {
+            const r = result!;
+            images.push(
+              this.imageGroup({
+                id: '',
+                thumbnail: r.thumbnailUrl ?? r.imageUrl,
+                display: r.displayUrl ?? r.imageUrl,
+                original: r.imageUrl,
+                sortOrder: 0,
+              }),
+            );
+          },
+          error: (err: unknown) => {
+            this.imageUploads.update((n) => n - 1);
+            const message = err instanceof HttpErrorResponse ? (err.error as { message?: string } | null)?.message : null;
+            this.toastr.error(`${file.name}: ${message ?? 'upload failed'}`);
+          },
+          complete: () => this.imageUploads.update((n) => n - 1),
+        });
     }
     input.value = '';
   }
@@ -248,6 +282,11 @@ export class PricingManagementComponent {
 
   // ---- Save ----
   save(): void {
+    if (this.saving()) return;
+    if (this.imageUploads() > 0) {
+      this.toastr.info('Please wait for the images to finish uploading.');
+      return;
+    }
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.toastr.warning('Please complete the required fields (including each image URL).');
@@ -300,14 +339,16 @@ export class PricingManagementComponent {
     };
 
     const id = this.editingId();
-    if (id) {
-      this.pricing.update(id, payload);
-      this.toastr.success('Package updated.');
-    } else {
-      this.pricing.create(payload);
-      this.toastr.success('Package created.');
-    }
-    this.editingId.set(null);
+    this.saving.set(true);
+    (id ? this.pricing.update(id, payload) : this.pricing.create(payload)).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.toastr.success(id ? 'Package updated.' : 'Package created.');
+        this.editingId.set(null);
+      },
+      // The API's reason is shown by the global error toast; the editor stays open.
+      error: () => this.saving.set(false),
+    });
   }
 
   // ---- Delete ----
@@ -320,9 +361,10 @@ export class PricingManagementComponent {
   confirmDelete(): void {
     const pkg = this.pendingDelete();
     if (!pkg) return;
-    this.pricing.delete(pkg.id);
-    this.pendingDelete.set(null);
-    this.toastr.success(`“${pkg.packageName}” deleted.`);
+    this.pricing.delete(pkg.id).subscribe(() => {
+      this.pendingDelete.set(null);
+      this.toastr.success(`“${pkg.packageName}” deleted.`);
+    });
   }
 
   // ---- Preview from list ----

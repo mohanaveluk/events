@@ -30,6 +30,10 @@
 
   @if (photos().length) {
     <app-masonry-grid [photos]="photos()" />
+  } @else if (loading()) {
+    <app-empty-state icon="hourglass_empty" title="Loading…" message="Fetching the latest events." />
+  } @else if (loadError()) {
+    <app-empty-state icon="cloud_off" title="Something went wrong" [message]="loadError()!" />
   } @else {
     <app-empty-state title="No photos in this category yet" icon="image_not_supported" />
   }

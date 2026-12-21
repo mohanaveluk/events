@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -41,6 +41,7 @@ export class EventFormComponent {
 
   protected readonly categories = this.categoryService.categories;
   protected readonly isEdit = computed(() => !!this.id());
+  protected readonly saving = signal(false);
 
   protected readonly form = this.fb.nonNullable.group({
     title: ['', [Validators.required, Validators.minLength(3)]],
@@ -76,17 +77,28 @@ export class EventFormComponent {
       this.toastr.warning('Please complete the required fields.');
       return;
     }
+    if (this.saving()) return;
     const value = this.form.getRawValue() as EventFormValue;
     const id = this.id();
+    this.saving.set(true);
+    const done = { error: () => this.saving.set(false) };
 
     if (id) {
-      this.eventService.update(id, value);
-      this.toastr.success('Event updated.');
-      this.router.navigate(['/admin/events']);
+      this.eventService.update(id, value).subscribe({
+        ...done,
+        next: () => {
+          this.toastr.success('Event updated.');
+          this.router.navigate(['/admin/events']);
+        },
+      });
     } else {
-      const created = this.eventService.create(value);
-      this.toastr.success('Event created. Now add some photos!');
-      this.router.navigate(['/admin/upload-gallery', created.id]);
+      this.eventService.create(value).subscribe({
+        ...done,
+        next: (created) => {
+          this.toastr.success('Event created. Now add some photos!');
+          this.router.navigate(['/admin/upload-gallery', created.id]);
+        },
+      });
     }
   }
 

@@ -1,26 +1,54 @@
-import { computed, Injectable, Signal, signal } from '@angular/core';
-import { v4 as uuid } from 'uuid';
+import { computed, inject, Injectable, Signal, signal } from '@angular/core';
+import { Observable, tap } from 'rxjs';
 
 import {
   ComparisonRow,
   PricingDesign,
   PricingPackage,
-  PricingPackageFormValue,
 } from '../models/pricing.model';
-import pricingData from '../constants/pricing-packages.data.json';
+import { PricingPackageInput, PricingPackagesApi } from '../api/catalog.api';
 
 /**
- * Configuration-driven pricing store backed by Angular signals. All packages are
- * loaded from `pricing-packages.data.json`; admin CRUD mutates the signal. Swap
- * the mutations for HTTP calls to persist to a backend without UI changes.
+ * Pricing store backed by Angular signals and the Palmo Events API (/pricing-packages).
+ * Packages are loaded once on first use; admin changes go to the API and the store is
+ * updated from the server's answer.
  *
  * Core hierarchy: Package → Design Module → Images.
  */
 @Injectable({ providedIn: 'root' })
 export class PricingService {
-  private readonly _packages = signal<PricingPackage[]>(
-    (pricingData as { packages: PricingPackage[] }).packages.map((p) => ({ ...p })),
-  );
+  private readonly api = inject(PricingPackagesApi);
+
+  private readonly _packages = signal<PricingPackage[]>([]);
+  private readonly _loading = signal(false);
+  private readonly _loaded = signal(false);
+  private readonly _error = signal<string | null>(null);
+
+  /** True until the first load has finished. */
+  readonly loading = computed(() => this._loading() || (!this._loaded() && !this._error()));
+  readonly loaded = this._loaded.asReadonly();
+  readonly error = this._error.asReadonly();
+
+  constructor() {
+    this.reload();
+  }
+
+  /** (Re)loads every package from the API. */
+  reload(): void {
+    this._loading.set(true);
+    this._error.set(null);
+    this.api.list().subscribe({
+      next: (list) => {
+        this._packages.set(list);
+        this._loaded.set(true);
+        this._loading.set(false);
+      },
+      error: () => {
+        this._error.set('Pricing could not be loaded. Please try again shortly.');
+        this._loading.set(false);
+      },
+    });
+  }
 
   /** Packages ordered by `sortOrder` (then price). */
   private readonly _sorted = computed(() =>
@@ -75,24 +103,19 @@ export class PricingService {
     );
   }
 
-  // ---- Admin CRUD ----
-  create(value: PricingPackageFormValue): PricingPackage {
-    const pkg: PricingPackage = {
-      id: uuid(),
-      sortOrder: this._packages().length + 1,
-      ...value,
-    };
-    this._packages.update((list) => [...list, pkg]);
-    return pkg;
+  // ---- Admin CRUD (ADMIN) ----
+  create(value: PricingPackageInput): Observable<PricingPackage> {
+    return this.api.create(value).pipe(tap((pkg) => this._packages.update((list) => [...list, pkg])));
   }
 
-  update(id: string, value: Partial<PricingPackage>): void {
-    this._packages.update((list) =>
-      list.map((p) => (p.id === id ? { ...p, ...value } : p)),
-    );
+  /** Replaces the package (features, add-ons, designs and images included). */
+  update(id: string, value: PricingPackageInput): Observable<PricingPackage> {
+    return this.api
+      .update(id, value)
+      .pipe(tap((pkg) => this._packages.update((list) => list.map((p) => (p.id === id ? pkg : p)))));
   }
 
-  delete(id: string): void {
-    this._packages.update((list) => list.filter((p) => p.id !== id));
+  delete(id: string): Observable<void> {
+    return this.api.delete(id).pipe(tap(() => this._packages.update((list) => list.filter((p) => p.id !== id))));
   }
 }
