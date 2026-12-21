@@ -20,6 +20,9 @@ import { EmptyStateComponent } from '../../shared/components/empty-state/empty-s
 export class GalleryComponent {
   private readonly categoryService = inject(CategoryService);
   private readonly eventService = inject(EventService);
+  /** First load from the API still running / failed. */
+  protected readonly loading = this.eventService.loading;
+  protected readonly loadError = this.eventService.error;
 
   protected readonly categories = this.categoryService.categories;
   protected readonly activeKey = signal<string>('all');

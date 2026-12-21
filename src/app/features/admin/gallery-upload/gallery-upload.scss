@@ -227,3 +227,113 @@
   padding-bottom: 12px;
   border-bottom: 2px solid rgba(200, 167, 78, 0.25);
 }
+
+/* ---- Current gallery: view / order / remove ---- */
+.existing .stage-head {
+  padding-bottom: 12px;
+  border-bottom: 2px solid rgba(200, 167, 78, 0.25);
+}
+
+.existing .stage-head h2 {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.existing__count {
+  margin-left: 8px;
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--brand-muted);
+}
+
+.unsaved {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -6px 0 14px;
+  font-size: 0.85rem;
+  color: #a66a00;
+}
+
+.unsaved .material-icons {
+  font-size: 18px;
+}
+
+.gallery-grid .preview {
+  cursor: grab;
+}
+
+.gallery-grid .preview:active {
+  cursor: grabbing;
+}
+
+.preview__view {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+
+.preview__view img {
+  display: block;
+  transition: transform 0.4s ease;
+}
+
+.preview__view:hover img {
+  transform: scale(1.05);
+}
+
+.preview__zoom {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: rgba(44, 36, 22, 0.28);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.preview__zoom .material-icons {
+  font-size: 32px;
+}
+
+.preview__view:hover .preview__zoom,
+.preview__view:focus-visible .preview__zoom {
+  opacity: 1;
+}
+
+.preview__pos {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  z-index: 1;
+  min-width: 24px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+.preview__act {
+  border: none;
+  background: none;
+  color: var(--brand-gold);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.preview__act:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.preview__act .material-icons {
+  font-size: 20px;
+}

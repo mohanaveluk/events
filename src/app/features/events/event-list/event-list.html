@@ -32,6 +32,10 @@
           <app-masonry-grid [photos]="event.photos" />
         </section>
       }
+    } @else if (loading()) {
+      <app-empty-state icon="hourglass_empty" title="Loading…" message="Fetching the latest events." />
+    } @else if (loadError()) {
+      <app-empty-state icon="cloud_off" title="Something went wrong" [message]="loadError()!" />
     } @else {
       <app-empty-state
         icon="photo_library"

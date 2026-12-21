@@ -103,8 +103,8 @@
 
   @if (!events().length) {
     <div class="table-empty">
-      <span class="material-icons">event_busy</span>
-      <p>No events found.</p>
+      <span class="material-icons">{{ loading() ? 'hourglass_empty' : 'event_busy' }}</span>
+      <p>{{ loading() ? 'Loading events…' : (loadError() ?? 'No events found.') }}</p>
     </div>
   }
 </div>

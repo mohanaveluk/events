@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { MatMenuModule } from '@angular/material/menu';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { LightboxComponent } from '../../../shared/components/lightbox/lightbox';
 
 import { RoleCode } from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -92,7 +93,7 @@ export const navForRole = (role: RoleCode | null): AdminNavSection[] =>
 @Component({
   selector: 'app-admin-layout',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatMenuModule],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatMenuModule, LightboxComponent],
   templateUrl: './admin-layout.html',
   styleUrl: './admin-layout.scss',
 })

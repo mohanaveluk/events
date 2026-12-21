@@ -58,7 +58,7 @@
 
   <div class="form-actions">
     <button type="button" class="btn-ghost" (click)="cancel()">Cancel</button>
-    <button type="submit" class="btn-gold">
+    <button type="submit" class="btn-gold" [disabled]="saving()">
       <span class="material-icons">save</span>
       {{ isEdit() ? 'Save Changes' : 'Save & Add Photos' }}
     </button>

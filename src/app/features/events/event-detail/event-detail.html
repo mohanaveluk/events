@@ -37,6 +37,14 @@
       </a>
     </div>
   </div>
+} @else if (loading()) {
+  <div class="container section">
+    <app-empty-state icon="hourglass_empty" title="Loading…" message="Fetching the latest events." />
+  </div>
+} @else if (loadError()) {
+  <div class="container section">
+    <app-empty-state icon="cloud_off" title="Something went wrong" [message]="loadError()!" />
+  </div>
 } @else {
   <div class="container section">
     <app-empty-state

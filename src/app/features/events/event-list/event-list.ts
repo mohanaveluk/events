@@ -22,6 +22,9 @@ import { DayjsDatePipe } from '../../../shared/pipes/dayjs-date.pipe';
 export class EventListComponent {
   private readonly categoryService = inject(CategoryService);
   private readonly eventService = inject(EventService);
+  /** First load from the API still running / failed. */
+  protected readonly loading = this.eventService.loading;
+  protected readonly loadError = this.eventService.error;
 
   /** Bound from the `:categorySlug` route param. */
   readonly categorySlug = input.required<string>();
