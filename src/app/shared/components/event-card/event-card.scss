@@ -22,7 +22,12 @@
 
 .card__media {
   position: relative;
-  aspect-ratio: 4 / 3;
+  // 250x250 thumbnails, shown at their own size rather than stretched to the card.
+  width: min(250px, calc(100% - 24px));
+  aspect-ratio: 1;
+  margin: 14px auto 0;
+  border-radius: 12px;
+  overflow: hidden;
   background: var(--brand-secondary);
 }
 
