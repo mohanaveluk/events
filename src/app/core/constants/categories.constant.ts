@@ -54,6 +54,27 @@ export const CATEGORIES: CategoryInfo[] = [
     tagline: 'Elegant beginnings, beautifully styled',
     icon: 'diamond',
   },
+  {
+    key: EventCategory.BABY_SHOWER,
+    label: 'Baby Shower',
+    slug: 'baby-shower',
+    tagline: 'Cute themes for little ones',
+    icon: 'child_care',
+  },
+  {
+    key: EventCategory.CORPORATE,
+    label: 'Corporate',
+    slug: 'corporate',
+    tagline: 'Professional setups',
+    icon: 'business',
+  },
+  {
+    key: EventCategory.HOUSE_WARMING,
+    label: 'House Warming',
+    slug: 'house-warming',
+    tagline: 'New beginnings',
+    icon: 'home',
+  }
 ];
 
 export const CATEGORY_BY_SLUG = new Map<string, CategoryInfo>(
