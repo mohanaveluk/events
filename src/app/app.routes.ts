@@ -76,6 +76,8 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/events/event-detail/event-detail').then((m) => m.EventDetailComponent),
       },
+      // Temple Pooja was renamed House Pooja; keep old links working.
+      { path: 'temple-pooja', redirectTo: 'house-pooja', pathMatch: 'full' },
       {
         // Category landing pages: /arangetram, /wedding, /half-saree, …
         path: ':categorySlug',

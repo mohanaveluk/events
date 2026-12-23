@@ -7,6 +7,13 @@
       </nav>
       <h1>Upload Photos</h1>
       <p>Adding to <strong>{{ ev.title }}</strong> · {{ ev.totalPhotos }} existing photos</p>
+      <p class="page-head__meta">
+        <span><span class="material-icons" aria-hidden="true">event</span>{{ ev.eventDate | dayjsDate: 'dddd, MMMM D, YYYY' }}</span>
+        <span><span class="material-icons" aria-hidden="true">category</span>{{ ev.category }}</span>
+        @if (ev.location) {
+          <span><span class="material-icons" aria-hidden="true">place</span>{{ ev.location }}</span>
+        }
+      </p>
     </div>
     <a class="btn-ghost" [routerLink]="['/event', ev.id]">
       <span class="material-icons">visibility</span> View Event

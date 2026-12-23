@@ -7,7 +7,7 @@ export enum EventCategory {
   DANCE_EVENT = 'Dance Event',
   BIRTHDAY = 'Birthday',
   HALFSAREE = 'Half Saree',
-  TEMPLE_POOJA = 'Temple Pooja',
+  HOUSE_POOJA = 'House Pooja',
   WEDDING = 'Wedding',
   ENGAGEMENT = 'Engagement',
   CORPORATE = 'Corporate',

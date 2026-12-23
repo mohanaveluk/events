@@ -34,11 +34,11 @@ export const CATEGORIES: CategoryInfo[] = [
   //   icon: 'auto_awesome',
   // },
   {
-    key: EventCategory.TEMPLE_POOJA,
-    label: 'Temple Pooja',
-    slug: 'temple-pooja',
+    key: EventCategory.HOUSE_POOJA,
+    label: 'House Pooja',
+    slug: 'house-pooja',
     tagline: 'Serene, sacred floral settings',
-    icon: 'temple_hindu',
+    icon: 'cottage',
   },
   {
     key: EventCategory.WEDDING,

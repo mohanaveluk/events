@@ -16,6 +16,25 @@
   color: var(--brand-muted);
 }
 
+.page-head__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-top: 8px !important;
+  font-size: 0.9rem;
+}
+
+.page-head__meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.page-head__meta .material-icons {
+  font-size: 18px;
+  color: var(--brand-gold);
+}
+
 .crumbs {
   display: flex;
   gap: 8px;
