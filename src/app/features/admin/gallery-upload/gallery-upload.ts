@@ -20,6 +20,7 @@ import { EventPhoto } from '../../../core/models/event.model';
 import { GalleryService } from '../../../core/services/gallery.service';
 import { ConfirmService } from '../../../shared/components/confirm-dialog/confirm-dialog';
 import { APP_CONFIG } from '../../../core/configs/app.config.constants';
+import { DayjsDatePipe } from '../../../shared/pipes/dayjs-date.pipe';
 
 interface StagedFile {
   id: string;
@@ -39,7 +40,7 @@ const PARALLEL_UPLOADS = 3;
 @Component({
   selector: 'app-gallery-upload',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, DragDropModule],
+  imports: [RouterLink, DragDropModule, DayjsDatePipe],
   templateUrl: './gallery-upload.html',
   styleUrl: './gallery-upload.scss',
 })
