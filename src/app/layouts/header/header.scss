@@ -91,6 +91,118 @@
   transform: scaleX(1);
 }
 
+/* ---- Events dropdown ---- */
+.nav__dropdown {
+  position: relative;
+}
+
+.nav__trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 8px 8px 12px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--brand-ink);
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.nav__trigger::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 30px;
+  bottom: 2px;
+  height: 2px;
+  background: var(--brand-gold);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.25s ease;
+}
+
+.nav__trigger:hover,
+.nav__dropdown.is-open .nav__trigger {
+  color: var(--brand-gold-dark);
+}
+
+.nav__trigger.is-active::after {
+  transform: scaleX(1);
+}
+
+.nav__chevron {
+  font-size: 20px;
+  transition: transform 0.25s ease;
+}
+
+.nav__dropdown.is-open .nav__chevron {
+  transform: rotate(180deg);
+}
+
+.nav__menu {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(170px, 1fr));
+  gap: 2px 8px;
+  padding: 10px;
+  margin-top: 8px;
+  background: #fff;
+  border: 1px solid rgba(200, 167, 78, 0.22);
+  border-radius: 14px;
+  box-shadow: var(--brand-shadow-hover);
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -6px);
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
+}
+
+/* Bridges the gap so the pointer can travel from "Events" to the panel without closing it. */
+.nav__menu::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -10px;
+  height: 10px;
+}
+
+.nav__dropdown.is-open .nav__menu {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+
+.nav .nav__menu a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  white-space: nowrap;
+}
+
+.nav .nav__menu a::after {
+  display: none;
+}
+
+.nav .nav__menu a .material-icons {
+  font-size: 20px;
+  color: var(--brand-gold);
+}
+
+.nav .nav__menu a:hover,
+.nav .nav__menu a.is-active {
+  background: rgba(200, 167, 78, 0.12);
+  color: var(--brand-gold-dark);
+}
+
 .nav__admin {
   display: inline-flex;
   align-items: center;
@@ -145,6 +257,8 @@
     opacity: 0;
     pointer-events: none;
     transition: transform 0.3s ease, opacity 0.3s ease;
+    max-height: calc(100dvh - var(--header-height));
+    overflow-y: auto;
   }
 
   .nav.is-open {
@@ -160,6 +274,51 @@
 
   .nav a::after {
     display: none;
+  }
+
+  /* Events expands in place inside the slide-down menu. */
+  .nav__trigger {
+    width: 100%;
+    justify-content: space-between;
+    padding: 14px 8px;
+    border-radius: 0;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.04);
+  }
+
+  .nav__trigger::after {
+    display: none;
+  }
+
+  .nav__trigger.is-active {
+    color: var(--brand-gold-dark);
+  }
+
+  .nav__menu {
+    position: static;
+    display: none;
+    grid-template-columns: 1fr;
+    margin: 0;
+    padding: 4px 0 8px 12px;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: none;
+  }
+
+  .nav__menu::before {
+    display: none;
+  }
+
+  .nav__dropdown.is-open .nav__menu {
+    display: grid;
+    transform: none;
+  }
+
+  .nav .nav__menu a {
+    padding: 12px 8px;
   }
 
   .nav__admin {

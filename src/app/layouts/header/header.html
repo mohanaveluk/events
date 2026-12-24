@@ -29,14 +29,36 @@
         (click)="closeMenu()"
         >Home</a
       >
-      @for (cat of categories; track cat.slug) {
-        <a
-          [routerLink]="['/', cat.slug]"
-          routerLinkActive="is-active"
-          (click)="closeMenu()"
-          >{{ cat.label }}</a
+
+      <!-- Events: every category in one dropdown (hover or click on desktop, expands on phones). -->
+      <div
+        class="nav__dropdown"
+        [class.is-open]="eventsOpen()"
+        (mouseenter)="hoverEvents(true)"
+        (mouseleave)="hoverEvents(false)"
+      >
+        <button
+          type="button"
+          class="nav__trigger"
+          [class.is-active]="onEventPage()"
+          (click)="toggleEvents()"
+          [attr.aria-expanded]="eventsOpen()"
+          aria-haspopup="true"
+          aria-controls="events-menu"
         >
-      }
+          Events
+          <span class="material-icons nav__chevron" aria-hidden="true">expand_more</span>
+        </button>
+        <div class="nav__menu" id="events-menu">
+          @for (cat of categories; track cat.slug) {
+            <a [routerLink]="['/', cat.slug]" routerLinkActive="is-active" (click)="closeMenu()">
+              <span class="material-icons" aria-hidden="true">{{ cat.icon }}</span>
+              {{ cat.label }}
+            </a>
+          }
+        </div>
+      </div>
+
       <a routerLink="/gallery" routerLinkActive="is-active" (click)="closeMenu()">Gallery</a>
       <!-- <a routerLink="/pricing" routerLinkActive="is-active" (click)="closeMenu()">Pricing</a> -->
       <a routerLink="/contact" routerLinkActive="is-active" (click)="closeMenu()">Contact</a>
